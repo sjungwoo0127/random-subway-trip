@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "data": "node scripts/build-stations.ts",
+    "art": "node scripts/export-art.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "check:data": "node scripts/build-stations.ts --check",
