@@ -280,19 +280,52 @@ describe('역 뽑기', () => {
     }
   });
 
-  it('전광판은 이미 지난 역만 보여주고, 멈춘 뒤에야 도착한 역을 알린다', () => {
-    const game = rideWith(() => 0.42);
-    game.pullBrake();
+  it('멈출 때까지 전광판에 역 이름이 나오지 않고, 멈춘 뒤에야 도착한 역을 알린다', () => {
+    const game = start(() => 0.42);
+    game.chooseRange('far');
+    game.callTrain();
+    until(game, () => game.view.screen === 'pass');
+    game.board();
+    until(game, () => game.view.screen === 'ride');
+
+    const shown = new Set<string>();
     until(game, () => {
-      if (game.view.speed > 0) {
-        expect(game.view.led).toBe(`지난 역 ${game.stationAt(Math.floor(game.view.pos / STATION_GAP)).name}`);
-      }
-      return game.view.speed === 0;
+      game.pullBrake();
+      shown.add(game.view.led);
+      return game.view.braking && game.view.speed === 0;
     });
+    expect([...shown]).toEqual(['출발합니다', '어디서 내릴까?']);
     until(game, () => game.view.screen === 'arrive');
 
     expect(game.view.led).toBe(`${arrivedAt(game)}입니다`);
     expect(game.view.message).toBe(`${game.view.line!.name} ${arrivedAt(game)}역에 도착했어요`);
+  });
+
+  it('창밖의 역명판은 뽑힌 역에만 이름이 있고, 이웃 역은 멈춘 뒤에 나타난다', () => {
+    const game = rideWith(() => 0.42);
+    const seen = () => {
+      const near = Math.round(game.view.pos / STATION_GAP);
+      return [near - 1, near, near + 1].map((k) => game.signAt(k));
+    };
+    const hidden = { name: '?', previous: '', next: '' };
+    for (let i = 0; i < 60; i++) {
+      game.tick(FRAME);
+      expect(seen()).toEqual([hidden, hidden, hidden]);
+    }
+
+    game.pullBrake();
+    const signs = new Map<string, object>();
+    until(game, () => {
+      if (game.view.speed > 0) for (const sign of seen()) signs.set(sign.name, sign);
+      return game.view.speed === 0;
+    });
+    const name = arrivedAt(game);
+    expect([...signs.values()]).toEqual([hidden, { name, previous: '', next: '' }]);
+
+    const stop = game.view.pos / STATION_GAP;
+    expect(game.signAt(stop)).toEqual(game.stationAt(stop));
+    expect(game.signAt(stop).previous).not.toBe('');
+    expect(game.signAt(stop - 1)).toEqual(hidden);
   });
 
   it('서울역에 도착하면 "서울역역"이라고 하지 않는다', () => {
@@ -319,16 +352,17 @@ describe('시간', () => {
 });
 
 describe('움직임 줄이기', () => {
-  it('달리지 않고 0.7초마다 역 이름만 바뀐다', () => {
+  it('달리지 않고 0.7초마다 다음 역으로 바뀐다', () => {
     const game = rideWith(() => 0.42, 'far', true);
-    const names: string[] = [];
+    const places: number[] = [];
     until(game, () => {
       expect(game.view.speed).toBe(0);
-      if (names.at(-1) !== game.view.led) names.push(game.view.led);
-      return names.length === 6;
+      if (places.at(-1) !== game.view.pos) places.push(game.view.pos);
+      return places.length === 6;
     });
+    places.forEach((pos, i) => expect(pos).toBe(places[0]! + i * STATION_GAP));
     const last = game.view.clock;
-    until(game, () => names.at(-1) !== game.view.led);
+    until(game, () => places.at(-1) !== game.view.pos);
 
     expect(game.view.clock - last).toBeCloseTo(0.7, 1);
   });

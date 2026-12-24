@@ -30,7 +30,7 @@ export class Stage {
     const { size, width } = fit(canvas.width, canvas.height);
     brush.begin(size, canvas.width, canvas.height);
 
-    if (view.screen === 'ride' || view.screen === 'arrive') drawRide(brush, view, (k) => game.stationAt(k), width);
+    if (view.screen === 'ride' || view.screen === 'arrive') drawRide(brush, view, (k) => game.signAt(k), width);
     else drawPlatform(brush, view);
 
     if (view.fade > 0) {

@@ -5,7 +5,7 @@ import type { Line, Range, Rng } from '../domain/types';
 import { clamp, settle, smooth, Timeline } from './timeline';
 import { initialView, type Screen, type View } from './view';
 
-/** 역명판에 적힌 이름. 종점이면 이웃 역 하나가 빈 글자다. */
+/** 역명판에 적힌 이름. 가렸거나 종점이면 이웃 역이 빈 글자다. */
 export interface Sign {
   name: string;
   previous: string;
@@ -143,7 +143,18 @@ export class Game {
     if (this.view.screen === 'ride' && this.riding) this.ride(dt);
   }
 
-  /** 출발한 뒤 k번째로 만나는 역의 역명판 */
+  /**
+   * 지금 창밖에 보여줄 k번째 역명판. 멈추기 전에 결과를 짐작하지 못하도록 뽑힌 역이 아니면 이름을 가리고,
+   * 뽑힌 역도 이웃 역은 멈춘 뒤에 보여준다.
+   */
+  signAt(k: number): Sign {
+    const { braking, speed } = this.view;
+    if (!braking || k !== this.route.stop) return { name: '?', previous: '', next: '' };
+    const sign = this.stationAt(k);
+    return speed > 0 ? { ...sign, previous: '', next: '' } : sign;
+  }
+
+  /** 출발한 뒤 k번째로 만나는 역과 그 이웃 */
   stationAt(k: number): Sign {
     const { stations } = this.view.line!;
     const { cruising, stopping, stop, changeAt } = this.route;
@@ -208,7 +219,7 @@ export class Game {
     view.pos += view.speed * dt;
     view.ready = view.speed === CRUISE_SPEED;
     view.lean = view.ready ? view.lean * 0.94 : -0.1;
-    if (this.rideTime > 1) this.showPassed();
+    if (this.rideTime > 1) view.led = '어디서 내릴까?';
   }
 
   private slowDown(brake: { plan: BrakePlan; time: number }, dt: number): void {
@@ -219,7 +230,6 @@ export class Game {
     view.speed = speed;
     view.lean = 0.12 * Math.min(1, brake.time * 2) * (speed / CRUISE_SPEED + 0.15);
     if (done) this.stopAt(brake.plan.stop);
-    else this.showPassed();
   }
 
   /** 질주하는 대신 역을 하나씩 바꿔 보여준다. */
@@ -230,12 +240,7 @@ export class Game {
     if (this.calmTime < CALM_SECONDS) return;
     this.calmTime -= CALM_SECONDS;
     view.pos += STATION_GAP;
-    this.showPassed();
-  }
-
-  /** 다가오는 역을 미리 알려주면 긴장감이 깨지므로 지난 역만 보여준다. */
-  private showPassed(): void {
-    this.view.led = `지난 역 ${this.stationAt(Math.floor(this.view.pos / STATION_GAP)).name}`;
+    view.led = '어디서 내릴까?';
   }
 
   private stopAt(stop: number): void {
