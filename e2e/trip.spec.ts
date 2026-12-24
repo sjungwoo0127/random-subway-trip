@@ -66,6 +66,27 @@ for (const [range, name, luck] of [['near', '가볍게', 0.31], ['far', '멀리'
   });
 }
 
+test('버튼은 화면이 떠오르는 어느 순간에도 누를 만큼 크다', async ({ page }) => {
+  await open(page, 0.5);
+  const sizes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-screen]')].flatMap((section, _, all) => {
+      for (const other of all) other.hidden = other !== section;
+      const [rise] = section.getAnimations();
+      rise!.pause();
+      return Array.from({ length: 101 }, (_unused, i) => {
+        rise!.currentTime = i * 4;
+        return [...section.querySelectorAll('button')].map((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return { label: element.textContent!.trim(), size: Math.min(width, height) };
+        });
+      }).flat();
+    }),
+  );
+
+  expect(sizes).toHaveLength(7 * 101);
+  expect(sizes.filter(({ size }) => size < 44)).toEqual([]);
+});
+
 test('브레이크를 아래로 끌어당겨도 멈추고, 범위 바꾸기로 처음에 돌아간다', async ({ page }) => {
   await open(page, 0.5);
   await button(page, '가볍게').click();

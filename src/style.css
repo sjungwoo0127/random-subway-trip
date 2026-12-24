@@ -55,7 +55,7 @@ button:active:enabled { filter: brightness(.92); }
   font-weight: 800;
 }
 .main:last-child { margin-bottom: 14px; }
-.sub { flex: none; height: 44px; font-size: 16px; font-weight: 700; }
+.sub { flex: none; height: 48px; font-size: 16px; font-weight: 700; }
 
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
 .choices button {

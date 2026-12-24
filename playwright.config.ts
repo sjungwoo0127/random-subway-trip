@@ -15,6 +15,6 @@ export default defineConfig({
   projects: [
     { name: '안드로이드 390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 } } },
     { name: '아이폰 주소창', use: { browserName: 'webkit', viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true } },
-    { name: '작은 폰 360', use: { browserName: 'chromium', viewport: { width: 360, height: 560 } }, grep: /가볍게|그림이/ },
+    { name: '작은 폰 360', use: { browserName: 'chromium', viewport: { width: 360, height: 560 } }, grep: /가볍게|그림이|버튼은/ },
   ],
 });
