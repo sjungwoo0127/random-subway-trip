@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>랜덤 지하철 여행</title>
+    <meta name="description" content="한 명은 노선을, 다른 한 명은 역을 뽑아 떠나는 지하철 데이트" />
+    <meta name="theme-color" content="#0c1211" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-CW8pWLhW.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BrHiNEyw.css">
+  </head>
+  <body>
+    <main>
+      <canvas aria-hidden="true"></canvas>
+
+      <section data-screen="range">
+        <h1>오늘,<br />어디서 내릴까?</h1>
+        <div class="choices">
+          <button type="button" data-act="near">
+            <b>가볍게</b><span>서울 안에서</span>
+            <svg viewBox="0 0 130 16" aria-hidden="true">
+              <path d="M8 8H66" /><circle cx="8" cy="8" r="5" /><circle cx="37" cy="8" r="5" /><circle cx="66" cy="8" r="5" />
+            </svg>
+          </button>
+          <button type="button" data-act="far">
+            <b>멀리</b><span>수도권 전체</span>
+            <svg viewBox="0 0 130 16" aria-hidden="true">
+              <path d="M8 8H200" /><circle cx="8" cy="8" r="5" /><circle cx="37" cy="8" r="5" /><circle cx="66" cy="8" r="5" /><circle cx="95" cy="8" r="5" /><circle cx="124" cy="8" r="5" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <section data-screen="line" hidden>
+        <button type="button" class="main" data-act="call">열차 부르기</button>
+      </section>
+
+      <section data-screen="pass" hidden>
+        <h2>이제<br />옆 사람 차례</h2>
+        <button type="button" class="main" data-act="board">탑승</button>
+      </section>
+
+      <section data-screen="ride" hidden>
+        <button type="button" class="brake" data-act="brake"><span>브레이크</span></button>
+      </section>
+
+      <section data-screen="arrive" hidden>
+        <button type="button" class="main" data-act="again">다시 뽑기</button>
+        <button type="button" class="sub" data-act="home">범위 바꾸기</button>
+      </section>
+
+      <p role="status" class="heard"></p>
+      <noscript>자바스크립트를 켜면 열차가 출발합니다.</noscript>
+    </main>
+  </body>
+</html>
