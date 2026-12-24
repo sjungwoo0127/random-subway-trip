@@ -166,7 +166,10 @@ test('그림이 비어 있지 않고, 화면 크기가 바뀌어도 다시 채�
     });
   await expect.poll(async () => Math.min(...(await corners()))).toBeGreaterThan(0);
 
+  const before = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.height);
   await page.setViewportSize({ width: 844, height: 390 });
+  // 크기가 바뀌기 전의 그림을 읽고 통과하지 않도록 기다린다.
+  await expect.poll(() => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.height)).not.toBe(before);
   await expect.poll(async () => Math.min(...(await corners()))).toBeGreaterThan(0);
   await expectButtonsFit(page);
 });

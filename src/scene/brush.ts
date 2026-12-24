@@ -1,10 +1,11 @@
 import type { Art } from './art';
+import { BACKDROP_SIZE } from './fit';
 import { frameAt, type SheetName, sheets } from './sprites';
 
 /** 그림 좌표는 도트 한 칸이 1이다. x는 화면 가운데가 0, y는 화면 바닥이 280이다. */
 export const BOTTOM = 280;
 /** 배경 그림의 왼쪽 위 */
-export const BACKDROP = { x: -132, y: -80, width: 264, height: 360 };
+export const BACKDROP = { x: -132, y: -80, ...BACKDROP_SIZE };
 
 export const INK = '#2a2038';
 export const CREAM = '#fff4e0';
