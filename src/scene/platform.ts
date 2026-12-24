@@ -1,97 +1,110 @@
-import type { Line } from '../domain/types';
 import type { View } from '../flow/view';
+import { BACKDROP, type Brush, CREAM, INK } from './brush';
 import { inkOn } from './color';
-import { band, box, CENTER, circle, CREAM, down, glow, HEIGHT, LEFT, lerp, type Pen, shadow, stroke, TOP, WIDTH, write } from './paint';
-import { couple } from './people';
-import { train } from './train';
+import { drawGiving, drawSnore, drawSteam, drawSurprise } from './effects';
+import { drawCouple } from './people';
+
+const CAR = { width: 222, gap: 224, y: 84 };
+/** 열차 한 칸에서 창과 문의 가운데 */
+const WINDOWS = [75, 147];
+const DOORS = [39, 111, 183];
+const RIDERS = ['bear', 'rabbit', 'penguin'];
 
 /** 범위 고르기, 노선 뽑기, 폰 넘기기가 벌어지는 승강장 */
-export function drawPlatform(c: Pen, view: View): void {
-  tunnel(c, view.train);
-  if (view.line && view.train > 0) train(c, view.line, view.train, view.trainDoor);
-  floor(c, view);
-  shadow(c, 648, 100, 0.35);
-  couple(c, CENTER, 648, 236, view.clock, view.train > 0.5 ? view.line?.color : undefined);
-  phone(c, view.hand);
-  if (view.screen === 'line') board(c, view.board, view.flip);
+export function drawPlatform(b: Brush, view: View): void {
+  b.sprite('platform', BACKDROP.x, BACKDROP.y);
+  headlight(b, view.train);
+  if (view.line && view.train > 0) train(b, view, view.line.color);
+  drawSteam(b, view);
+  doorLight(b, view.trainDoor);
+
+  const saluting = view.train > 0.15 && !view.calm;
+  b.sprite('keeper', 31, 161, { tag: saluting ? 'salute' : 'idle', time: view.calm ? 0 : view.clock });
+  drawCouple(b, view);
+  drawSurprise(b, view);
+  drawGiving(b, view);
+  board(b, view);
 }
 
-function tunnel(c: Pen, arrived: number): void {
-  band(c, 0, HEIGHT, down(c, 0, 560, '#18211f', '#0d1413', '#070b0b'));
-  band(c, 196, 290, down(c, 196, 486, '#22302d', '#131c1b', '#0a100f'));
-  for (let x = LEFT - 54; x < LEFT + WIDTH; x += 82) {
-    box(c, x, 196, 9, 290, 'rgba(0,0,0,.28)');
-    box(c, x + 9, 196, 2, 290, 'rgba(210,235,225,.06)');
+/** 열차가 들어오기 직전, 터널 끝에서 전조등이 먼저 비친다. */
+function headlight(b: Brush, arrived: number): void {
+  if (arrived === 0 || arrived > 0.9) return;
+  const strength = Math.min(1, arrived * 4) * (1 - arrived);
+  for (let i = 0; i < 5; i++) b.box(132 - 50 * (i + 1), 96 + i * 4, 50 * (i + 1), 66 - i * 4, `rgba(255,230,170,${0.13 * strength})`);
+}
+
+function train(b: Brush, view: View, color: string): void {
+  const { train: arrived, trainDoor, clock, calm } = view;
+  const offset = b.snap(620 * (1 - arrived));
+  const y = CAR.y - (arrived < 0.96 && !calm && Math.floor(clock * 10) % 2 ? 1 : 0);
+  const time = calm ? 0 : clock;
+
+  for (const car of [-1, 0, 1]) {
+    const x = car * CAR.gap - CAR.width / 2 + offset;
+    if (x > 132 || x + CAR.width < -132) continue;
+    b.sprite('train', x, y, { tag: car === -1 ? 'front' : 'car', color });
+    WINDOWS.forEach((center, i) => {
+      if (car === -1 && i === 0) return driver(b, x, y, time);
+      const rider = RIDERS[(car + 1 + i * 2) % 3]!;
+      b.within(x + center - 10, y + 15, 20, 30, () => b.sprite('rider', x + center - 12, y + 22, { tag: rider, time: time + i }));
+      if (rider === 'bear' && arrived > 0.9) drawSnore(b, x + center + 12, y + 12, time);
+    });
+    for (const center of car === -1 ? DOORS.slice(1) : DOORS) {
+      const slide = b.snap(trainDoor * 19);
+      b.within(x + center - 20, y + 11, 40, 72, () => {
+        b.sprite('leaf', x + center - 20 - slide, y + 11, { color });
+        b.sprite('leaf', x + center + slide, y + 11, { color, flip: true });
+      });
+    }
   }
-  for (const y of [262, 274, 292]) band(c, y, 3, 'rgba(0,0,0,.4)');
-
-  band(c, TOP, 40 - TOP, '#0c1211');
-  band(c, 36, 7, '#eef5e6');
-  band(c, 43, 250, down(c, 43, 293, 'rgba(216,238,224,.26)', 'rgba(216,238,224,0)'));
-
-  // 열차가 들어오기 직전, 터널 끝에서 전조등이 먼저 비친다.
-  glow(c, 470, 390, 520 * Math.min(1, arrived * 3) * (1 - arrived), '255,240,205');
-  band(c, 484, 32, '#040606');
-  for (const y of [491, 503]) band(c, y, 3, '#46534f');
 }
 
-function floor(c: Pen, view: View): void {
-  band(c, 512, HEIGHT - 512, down(c, 512, HEIGHT, '#525a55', '#2b302e', '#141817'));
-  band(c, 512, 7, '#a7ada4');
-  band(c, 519, 4, 'rgba(0,0,0,.35)');
-  for (let i = -9; i < 10; i++) {
-    stroke(c, [[CENTER + i * 62, 556], [CENTER + i * 150, HEIGHT]], 'rgba(0,0,0,.2)', 1.5);
+function driver(b: Brush, x: number, y: number, time: number): void {
+  b.within(x + 39, y + 15, 28, 28, () => b.sprite('keeper', x + 33, y + 17, { tag: 'salute', time }));
+}
+
+/** 열린 문에서 바닥으로 쏟아지는 빛 */
+function doorLight(b: Brush, open: number): void {
+  if (open === 0) return;
+  for (let row = 0; row < 14; row++) {
+    const half = 21 + row * 2;
+    b.box(-half, 172 + row * 4, half * 2, 4, `rgba(255,224,150,${0.4 * open * (1 - row / 14)})`);
   }
-  for (const y of [590, 646, 730]) band(c, y, 1.5, 'rgba(0,0,0,.2)');
+}
 
-  band(c, 534, 20, '#c9982a');
-  for (let x = LEFT + 6; x < LEFT + WIDTH; x += 13) {
-    for (const y of [538, 546]) box(c, x, y, 6, 4, '#f0c65a', 2);
+/** 위에서 내려왔다가 할 일이 끝나면 올라가는 전광판 */
+function board(b: Brush, view: View): void {
+  const { screen, screenTime, line, flip, calm } = view;
+  if (screen === 'range' || (screen === 'pass' && (calm || screenTime > 0.4))) return;
+  const hidden = screen === 'pass' ? (screenTime / 0.4) ** 2 : calm ? 0 : dropped(screenTime / 0.7);
+  const y = b.snap(27 - 190 * hidden);
+
+  for (const x of [-42, 39]) {
+    b.box(x, y - 200, 3, 201, INK);
+    b.box(x + 1, y - 200, 1, 201, '#6d7698');
   }
+  const spinning = view.board !== null && !line;
+  b.sprite('board', -60, y, { tag: spinning ? 'spin' : 'still', time: calm ? 0 : view.clock });
 
-  const light = Math.max(0, (view.train - 0.3) / 0.7);
-  if (light === 0) return;
-  band(c, 520, 210, down(c, 520, 730, `rgba(255,214,150,${0.26 * light})`, 'rgba(255,214,150,0)'));
-  c.fillStyle = `rgba(255,232,184,${0.5 * view.trainDoor})`;
-  c.beginPath();
-  c.moveTo(152, 520);
-  c.lineTo(238, 520);
-  c.lineTo(300, 690);
-  c.lineTo(90, 690);
-  c.fill();
-}
-
-/** 한 사람의 손에서 다른 사람의 손으로 넘어가는 폰 */
-function phone(c: Pen, passed: number): void {
-  const x = lerp(107, 277, passed);
-  const y = lerp(548, 557, passed) - Math.sin(Math.PI * passed) * 74;
-  glow(c, x, y, 74, '190,224,255');
-  c.save();
-  c.translate(x, y);
-  c.rotate(lerp(-0.25, 0.25, passed));
-  box(c, -9, -16, 18, 32, '#0b0e10', 4);
-  box(c, -7, -14, 14, 28, '#dff0ff', 3);
-  c.restore();
-}
-
-function board(c: Pen, line: Line | null, flip: number): void {
-  for (const x of [74, 316]) box(c, x - 2, TOP, 4, 96 - TOP, '#3a4442');
-  box(c, 26, 92, 338, 152, '#05080a', 12);
-  box(c, 30, 96, 330, 144, down(c, 96, 240, '#171d1f', '#0c1011'), 9);
-
-  c.save();
-  c.translate(0, 168);
-  c.scale(1, Math.max(0.04, Math.abs(Math.cos(Math.PI * flip))));
-  c.translate(0, -168);
-  if (line) {
-    circle(c, 92, 168, 40, line.color);
-    write(c, line.short, 92, 171, { size: 46, max: 62, color: inkOn(line.color) });
-    write(c, line.name, 150, 170, { size: 58, max: 194, color: CREAM, align: 'left' });
+  const shown = line ?? view.board;
+  const { pen } = b;
+  pen.save();
+  pen.translate(0, y + 29);
+  pen.scale(1, Math.max(0.05, Math.abs(Math.cos(Math.PI * flip))));
+  if (shown) {
+    b.chip(-46, -13, 26, 26, shown.color);
+    b.box(-45, -12, 24, 1, 'rgba(255,255,255,.45)');
+    b.text(shown.short, -33, 1, { size: 15, max: 21, color: inkOn(shown.color) });
+    b.text(shown.name, -15, 1, { size: 19, max: 63, color: CREAM, align: 'left' });
   } else {
-    write(c, '몇 호선?', CENTER, 170, { size: 58, color: '#8f9b95' });
+    b.text('몇 호선?', 0, 1, { size: 19, color: '#ffd46b' });
   }
-  c.restore();
+  pen.restore();
+  b.box(-51, y + 28, 102, 1, INK);
+}
 
-  box(c, 30, 167, 330, 2, '#05080a');
-  for (const x of [30, 352]) box(c, x, 160, 8, 16, '#2b3335', 2);
+/** 1에서 0으로 떨어지며 두 번 튄다. */
+function dropped(p: number): number {
+  if (p >= 1) return 0;
+  return p < 0.55 ? 1 - (p / 0.55) ** 2 : 0.09 * (1 - ((p - 0.775) / 0.225) ** 2);
 }

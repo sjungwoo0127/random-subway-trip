@@ -92,6 +92,8 @@ test('브레이크를 아래로 끌어당겨도 멈추고, 범위 바꾸기로 �
   await button(page, '가볍게').click();
   await button(page, '열차 부르기').click();
   await button(page, '탑승').click({ timeout: 15_000 });
+  // 걸어 들어가는 동안 눌러도 소용없는 버튼을 남겨두지 않는다.
+  await expect(button(page, '탑승')).toBeHidden({ timeout: 500 });
   const brake = button(page, '브레이크');
   await expect(brake).toBeEnabled({ timeout: 10_000 });
 
@@ -128,6 +130,24 @@ test('움직임 줄이기 설정이면 빠르게 도착한다', async ({ page })
 
   expect(Date.now() - started).toBeLessThan(8_000);
   await expect(page.getByRole('status')).toHaveText(expected('far', 0.72));
+});
+
+test('가만히 있어도 그림이 살아 움직이고, 움직임 줄이기 설정이면 멈춘다', async ({ page }) => {
+  const picture = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await open(page, 0.5);
+  await page.waitForTimeout(2_000); // 걸어 들어오는 동작이 끝난 뒤
+  const seen = new Set<string>();
+  for (let i = 0; i < 8; i++) {
+    seen.add(await picture());
+    await page.waitForTimeout(250);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(4);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(200);
+  const still = await picture();
+  await page.waitForTimeout(1_000);
+  expect(await picture()).toBe(still);
 });
 
 test('그림이 비어 있지 않고, 화면 크기가 바뀌어도 다시 채운다', async ({ page }) => {

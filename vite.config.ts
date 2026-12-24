@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     coverage: {
-      include: ['src/domain/**', 'src/flow/**', 'src/random.ts', 'src/scene/color.ts', 'scripts/stations.ts'],
+      include: ['src/domain/**', 'src/flow/**', 'src/random.ts', 'src/scene/{color,couple,fit,sprites}.ts', 'scripts/stations.ts'],
       thresholds: { lines: 100, functions: 100, statements: 100, branches: 100 },
     },
   },

@@ -57,7 +57,9 @@ export class Game {
   chooseRange(range: Range): void {
     if (!this.accepts('range')) return;
     this.range = range;
+    const { clock } = this.view;
     this.enter('line');
+    this.view.clock = clock; // 걸어 들어오는 중이었다면 그대로 이어서 걷는다.
   }
 
   callTrain(): void {
@@ -112,6 +114,7 @@ export class Game {
     };
 
     this.timeline.play(
+      { seconds: 1.15, move: (p) => (view.walk = p) },
       { seconds: 0.28, move: (p) => (view.fade = p), end: () => this.depart() },
       { seconds: 0.28, move: (p) => (view.fade = 1 - p) },
     );
@@ -131,8 +134,12 @@ export class Game {
 
   tick(seconds: number): void {
     const dt = Math.min(seconds, LONGEST_FRAME);
+    const { screen, line } = this.view;
+    this.view.calm = this.reducedMotion();
     this.view.clock += dt;
     this.timeline.tick(dt);
+    this.view.screenTime = this.view.screen === screen ? this.view.screenTime + dt : 0;
+    if (line) this.view.lineTime += dt;
     if (this.view.screen === 'ride' && this.riding) this.ride(dt);
   }
 

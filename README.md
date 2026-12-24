@@ -13,6 +13,12 @@ npm run dev      # 개발 서버
 npm run verify   # 타입, 린트, 역 데이터 대조, 단위 테스트, 빌드, 브라우저 테스트
 ```
 
+## 그림
+
+- 원본은 `art/`의 [Aseprite](https://www.aseprite.org) 파일입니다. 동작마다 태그가 붙어 있습니다.
+- 고친 뒤 `npm run art`를 실행하면 `src/art`로 내보냅니다. Aseprite가 설치되어 있어야 합니다. 빠뜨리면 테스트가 알려줍니다.
+- 분홍색(`#ff00ff`, `#b000b0`, `#ff80ff`)으로 칠한 자리는 뽑힌 노선의 색으로 바뀝니다.
+
 ## 역 데이터
 
 - 원본: [레일포털 역사정보](data/source/README.md)

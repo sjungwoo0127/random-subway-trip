@@ -185,6 +185,55 @@ describe('폰 넘기기', () => {
   });
 });
 
+describe('동작에 쓰는 시간', () => {
+  it('범위를 골라도 걸어 들어오던 시간은 이어지고, 다시 뽑으면 처음부터 센다', () => {
+    const game = arriveWith(() => 0.5);
+    game.redraw();
+    expect(game.view.clock).toBe(0);
+
+    const fresh = start();
+    for (let i = 0; i < 30; i++) fresh.tick(FRAME);
+    fresh.chooseRange('near');
+    expect(fresh.view.clock).toBeCloseTo(0.5, 5);
+  });
+
+  it('화면이 바뀐 뒤의 시간과 노선이 정해진 뒤의 시간을 따로 센다', () => {
+    const game = start();
+    game.chooseRange('far');
+    game.callTrain();
+    until(game, () => game.view.line !== null);
+    expect(game.view.lineTime).toBe(0);
+    until(game, () => game.view.screen === 'pass');
+    expect(game.view.screenTime).toBe(0);
+    expect(game.view.lineTime).toBeGreaterThan(3);
+
+    until(game, () => game.view.screenTime >= 1);
+    expect(game.view.screenTime).toBeCloseTo(1, 1);
+  });
+
+  it('탑승을 누르면 열차로 다 걸어 들어간 뒤에 어두워진다', () => {
+    const game = start();
+    game.chooseRange('far');
+    game.callTrain();
+    until(game, () => game.view.screen === 'pass');
+    game.board();
+
+    const walking = until(game, () => game.view.fade > 0);
+    expect(game.view.walk).toBe(1);
+    expect(walking).toBeGreaterThan(0.8);
+    expect(walking).toBeLessThan(1.6);
+  });
+
+  it('움직임 줄이기 설정을 화면에 알려준다', () => {
+    const game = start(() => 0.5, true);
+    game.tick(FRAME);
+    expect(game.view.calm).toBe(true);
+    const lively = start();
+    lively.tick(FRAME);
+    expect(lively.view.calm).toBe(false);
+  });
+});
+
 describe('역 뽑기', () => {
   it('브레이크를 당기는 시점은 결과를 바꾸지 않는다', () => {
     const results = [0, 0.4, 1.3, 2.7].map((wait) => {

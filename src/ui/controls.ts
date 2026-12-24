@@ -46,7 +46,8 @@ export class Controls {
     this.shown = now;
 
     for (const section of this.sections) section.hidden = section.dataset.screen !== screen;
-    this.root.querySelector<HTMLElement>('[data-act=call]')!.hidden = !ready;
+    // 두 버튼은 누르고 나면 화면이 바뀔 때까지 할 일이 없다.
+    for (const act of ['call', 'board']) this.root.querySelector<HTMLElement>(`[data-act=${act}]`)!.hidden = !ready;
     this.brake.hidden = stopped;
     this.brake.disabled = !ready;
     if (screen !== 'ride' || braking) this.brake.style.setProperty('--pull', braking ? '1' : '0');
