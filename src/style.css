@@ -1,0 +1,123 @@
+:root {
+  color-scheme: dark;
+  --cream: #f7f4e8;
+  --ink: #14181a;
+  --side: 24px;
+  --low: max(14px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #070b0b;
+  color: var(--cream);
+  font: 16px/1.5 "Apple SD Gothic Neo", Pretendard, "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main { position: relative; width: 100%; height: 100%; margin-inline: auto; overflow: hidden; }
+/* PC나 가로 화면에서는 폰 비율로 가운데에 놓는다. */
+@media (min-aspect-ratio: 77/100) {
+  main { width: calc(100dvh * 390 / 844); min-width: 300px; }
+}
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+section {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 8.5dvh) var(--side) var(--low);
+  animation: rise .4s ease-out;
+}
+section > :is(h1, h2) { font-size: min(42px, 11vw, 6dvh); line-height: 1.16; font-weight: 700; letter-spacing: -.01em; }
+section > :is(.choices, .main, .brake) { margin-top: auto; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid #58b0ff; outline-offset: 3px; }
+button:active:enabled { filter: brightness(.92); }
+
+.main {
+  flex: none;
+  height: clamp(50px, 7.8dvh, 66px);
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 800;
+}
+.main:last-child { margin-bottom: 14px; }
+.sub { flex: none; height: 44px; font-size: 16px; font-weight: 700; }
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+.choices button {
+  display: grid;
+  justify-items: start;
+  padding: clamp(10px, 2dvh, 18px) 0 clamp(10px, 2dvh, 18px) 16px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--cream);
+  color: var(--ink);
+  text-align: left;
+}
+.choices b { font-size: min(28px, 4.4dvh); line-height: 1.2; }
+.choices span { font-size: 15px; font-weight: 600; }
+.choices svg { width: 130px; margin-top: min(12px, 1.2dvh); overflow: visible; }
+.choices :is(path, circle) { stroke: currentColor; stroke-width: 4; fill: var(--cream); }
+
+.brake {
+  --travel: 44px;
+  position: relative;
+  flex: none;
+  width: min(300px, 100%);
+  height: 114px;
+  margin-inline: auto;
+  margin-bottom: 14px;
+  padding: 0;
+  touch-action: none;
+}
+.brake span {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(#e2694c, #cb3f27 46%, #a32a17);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .4), 0 10px 18px -4px rgb(0 0 0 / .7);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 800;
+  transform: translateY(calc(var(--pull, 0) * var(--travel)));
+  transition: transform .16s cubic-bezier(.3, 1.6, .6, 1), filter .3s;
+}
+.brake::before, .brake::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 0;
+  width: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #0b0a09, #37312a 50%, #0b0a09);
+}
+.brake::before { left: 34px; }
+.brake::after { right: 34px; }
+.brake:disabled { cursor: default; }
+.brake:disabled span { filter: saturate(.35) brightness(.62); }
+
+.heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+noscript { position: absolute; inset: auto 24px 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  section { animation: none; }
+  .brake span { transition: none; }
+}
