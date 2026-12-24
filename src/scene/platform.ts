@@ -1,7 +1,7 @@
 import type { View } from '../flow/view';
 import { BACKDROP, type Brush, CREAM, INK } from './brush';
 import { inkOn } from './color';
-import { drawGiving, drawSnore, drawSteam, drawSurprise } from './effects';
+import { drawSnore, drawSteam, drawSurprise } from './effects';
 import { drawCouple } from './people';
 
 const CAR = { width: 222, gap: 224, y: 84 };
@@ -10,7 +10,7 @@ const WINDOWS = [75, 147];
 const DOORS = [39, 111, 183];
 const RIDERS = ['bear', 'rabbit', 'penguin'];
 
-/** 범위 고르기, 노선 뽑기, 폰 넘기기가 벌어지는 승강장 */
+/** 시간 고르기와 노선 뽑기가 벌어지는 승강장 */
 export function drawPlatform(b: Brush, view: View): void {
   b.sprite('platform', BACKDROP.x, BACKDROP.y);
   headlight(b, view.train);
@@ -22,7 +22,6 @@ export function drawPlatform(b: Brush, view: View): void {
   b.sprite('keeper', 31, 161, { tag: saluting ? 'salute' : 'idle', time: view.calm ? 0 : view.clock });
   drawCouple(b, view);
   drawSurprise(b, view);
-  drawGiving(b, view);
   board(b, view);
 }
 
@@ -72,12 +71,11 @@ function doorLight(b: Brush, open: number): void {
   }
 }
 
-/** 위에서 내려왔다가 할 일이 끝나면 올라가는 전광판 */
+/** 위에서 내려와 뽑힌 노선을 보여주는 전광판 */
 function board(b: Brush, view: View): void {
   const { screen, screenTime, line, flip, calm } = view;
-  if (screen === 'range' || (screen === 'pass' && (calm || screenTime > 0.4))) return;
-  const hidden = screen === 'pass' ? (screenTime / 0.4) ** 2 : calm ? 0 : dropped(screenTime / 0.7);
-  const y = b.snap(27 - 190 * hidden);
+  if (screen === 'range') return;
+  const y = b.snap(27 - (calm ? 0 : 190 * dropped(screenTime / 0.7)));
 
   for (const x of [-42, 39]) {
     b.box(x, y - 200, 3, 201, INK);

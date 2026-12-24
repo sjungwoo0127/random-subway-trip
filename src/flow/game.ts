@@ -1,7 +1,7 @@
-import { drawLine, drawStation, linesIn } from '../domain/draw';
+import { drawStop } from '../domain/draw';
 import { accelerate, brakeAt, type BrakePlan, CRUISE_SPEED, planBrake, STATION_GAP } from '../domain/motion';
 import { planRoute } from '../domain/route';
-import type { Line, Range, Rng } from '../domain/types';
+import type { Rng, Stop } from '../domain/types';
 import { clamp, settle, smooth, Timeline } from './timeline';
 import { initialView, type Screen, type View } from './view';
 
@@ -19,16 +19,16 @@ const BOARD_TURNS = 22;
 /** 움직임 줄이기 설정에서 다음 역으로 바뀌는 간격 */
 const CALM_SECONDS = 0.7;
 
-/** 다섯 화면의 진행. 화면과 시계를 모르고, `tick`으로 시간을 받는다. */
+/** 네 화면의 진행. 화면과 시계를 모르고, `tick`으로 시간을 받는다. */
 export class Game {
   view: View = initialView('range');
 
-  private readonly lines: Line[];
   private readonly rng: Rng;
   private readonly reducedMotion: () => boolean;
   private readonly timeline: Timeline;
 
-  private range: Range = 'near';
+  /** 뽑을 수 있는 역 */
+  private stops: Stop[] = [];
   private riding = false;
   private rideTime = 0;
   private calmTime = 0;
@@ -38,16 +38,16 @@ export class Game {
   /** 멈출 역이 출발한 뒤 몇 번째인가. 브레이크를 당기면 정해진다. */
   private stop = 0;
 
-  constructor(lines: Line[], rng: Rng, reducedMotion: () => boolean) {
-    this.lines = lines;
+  constructor(rng: Rng, reducedMotion: () => boolean) {
     this.rng = rng;
     this.reducedMotion = reducedMotion;
     this.timeline = new Timeline(reducedMotion);
   }
 
-  chooseRange(range: Range): void {
+  /** 이 역들 가운데서 뽑는다. 다시 뽑을 때도 그대로 쓴다. */
+  chooseStops(stops: Stop[]): void {
     if (!this.accepts('range')) return;
-    this.range = range;
+    this.stops = stops;
     const { clock } = this.view;
     this.enter('line');
     this.view.clock = clock; // 걸어 들어오는 중이었다면 그대로 이어서 걷는다.
@@ -58,8 +58,9 @@ export class Game {
     const { view } = this;
     view.ready = false;
 
-    const line = drawLine(this.lines, this.range, this.rng);
-    const pool = linesIn(this.lines, this.range);
+    const { line, station } = drawStop(this.stops, this.rng);
+    this.route = planRoute(line, station, this.rng);
+    const pool = [...new Set(this.stops.map((stop) => stop.line))];
     const last = pool.indexOf(line) + BOARD_TURNS * pool.length;
 
     this.timeline.play(
@@ -78,27 +79,7 @@ export class Game {
       { seconds: 0.45 },
       { seconds: 2.8, move: (p) => (view.train = settle(p)) },
       { seconds: 0.6, move: (p) => (view.trainDoor = smooth(p)) },
-      {
-        seconds: 0.35,
-        end: () => {
-          view.screen = 'pass';
-          view.ready = true;
-        },
-      },
-      { seconds: 1.1, move: (p) => (view.hand = smooth(p)) },
-    );
-  }
-
-  board(): void {
-    if (!this.accepts('pass')) return;
-    const { view } = this;
-    const line = view.line!;
-    view.ready = false;
-
-    const station = drawStation(line, this.range, this.rng);
-    this.route = planRoute(line, station, this.rng);
-
-    this.timeline.play(
+      { seconds: 0.35 },
       { seconds: 1.15, move: (p) => (view.walk = p) },
       { seconds: 0.28, move: (p) => (view.fade = p), end: () => this.depart() },
       { seconds: 0.28, move: (p) => (view.fade = 1 - p) },

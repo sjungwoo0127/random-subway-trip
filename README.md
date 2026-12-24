@@ -1,6 +1,8 @@
 # 랜덤 지하철 여행
 
-폰 하나로 한 명은 노선을, 다른 한 명은 역을 뽑아 떠나는 지하철 데이트 웹입니다. 달리는 열차의 브레이크를 당기면 오늘 내릴 역이 정해집니다.
+지금 있는 곳에서 30분, 1시간, 1시간 반, 2시간 안에 갈 수 있는 지하철역 하나를 뽑아 떠나는 데이트 웹입니다. 달리는 열차의 브레이크를 당기면 오늘 내릴 역이 나옵니다.
+
+위치는 폰 안에서 시간을 계산하는 데만 쓰고 어디로도 보내지 않습니다.
 
 ## 실행
 
@@ -21,8 +23,8 @@ npm run verify   # 타입, 린트, 역 데이터 대조, 단위 테스트, 빌�
 
 ## 역 데이터
 
-- 원본: [레일포털 역사정보](data/source/README.md)
-- 노선별 역 순서와 색: `data/line-order.json`
-- 순서를 고친 뒤 `npm run data`를 실행하면 원본과 대조하고, 어긋난 곳이 없을 때만 `src/data/lines.json`을 만듭니다.
+- 원본과 소요시간의 출처: [data/source](data/source/README.md)
+- 노선별 역 순서, 색, 소요시간: `data/line-order.json`
+- 고친 뒤 `npm run data`를 실행하면 원본과 대조하고, 어긋난 곳이 없을 때만 `src/data/lines.json`을 만듭니다.
 
 설계 문서는 [docs/brainstorming](docs/brainstorming/2026-12-25-random-subway-trip-br.md)에 있습니다.

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>랜덤 지하철 여행</title>
-    <meta name="description" content="한 명은 노선을, 다른 한 명은 역을 뽑아 떠나는 지하철 데이트" />
+    <meta name="description" content="지금 여기서 갈 수 있는 지하철역 하나를 뽑아 떠나는 데이트" />
     <meta name="theme-color" content="#151c30" />
     <link rel="icon" href="./icon.png" type="image/png" />
     <link rel="apple-touch-icon" href="./icon.png" />
@@ -16,23 +16,28 @@
 
       <section data-screen="range">
         <h1>오늘,<br />어디서 내릴까?</h1>
+        <p class="ask">지금 여기서 몇 분까지?</p>
         <div class="choices">
-          <button type="button" data-act="near">
-            <b>가볍게</b><span>서울 안에서</span><i class="route near"></i>
-          </button>
-          <button type="button" data-act="far">
-            <b>멀리</b><span>수도권 전체</span><i class="route far"></i>
-          </button>
+          <button type="button" data-act="within" data-minutes="30"><i></i><b>30분</b></button>
+          <button type="button" data-act="within" data-minutes="60"><i></i><b>1시간</b></button>
+          <button type="button" data-act="within" data-minutes="90"><i></i><b>1시간 반</b></button>
+          <button type="button" data-act="within" data-minutes="120"><i></i><b>2시간</b></button>
         </div>
+      </section>
+
+      <section data-screen="station" hidden>
+        <h2>어디서<br />출발할까?</h2>
+        <p class="ask"><span class="note"></span><br />출발할 역을 골라 주세요.</p>
+        <form>
+          <select name="line" aria-label="노선" required></select>
+          <select name="station" aria-label="출발역" required></select>
+          <button class="main" disabled>여기서 출발</button>
+        </form>
+        <button type="button" class="sub" data-act="back">시간 다시 고르기</button>
       </section>
 
       <section data-screen="line" hidden>
         <button type="button" class="main" data-act="call">열차 부르기</button>
-      </section>
-
-      <section data-screen="pass" hidden>
-        <h2>이제<br />옆 사람 차례</h2>
-        <button type="button" class="main" data-act="board">탑승</button>
       </section>
 
       <section data-screen="ride" hidden>
@@ -41,7 +46,7 @@
 
       <section data-screen="arrive" hidden>
         <button type="button" class="main" data-act="again">다시 뽑기</button>
-        <button type="button" class="sub" data-act="home">범위 바꾸기</button>
+        <button type="button" class="sub" data-act="home">시간 바꾸기</button>
       </section>
 
       <p role="status" class="heard"></p>

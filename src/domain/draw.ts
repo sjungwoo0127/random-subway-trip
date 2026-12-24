@@ -1,39 +1,28 @@
-import type { Line, Range, Rng } from './types';
-
-const NEAR_LINE_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
-
-/** 범위에 드는 노선. 순서는 받은 그대로다. */
-export function linesIn(lines: Line[], range: Range): Line[] {
-  return range === 'far' ? lines : lines.filter((line) => NEAR_LINE_IDS.has(line.id));
-}
+import { isSameStation } from './travel';
+import type { Rng, Stop } from './types';
 
 /**
- * 노선 하나를 뽑는다. 대상 노선은 모두 같은 확률이다.
+ * 갈 수 있는 역 가운데 하나를 뽑는다.
  *
- * - far: 받은 노선 전부
- * - near: 1~9호선만. 신림선처럼 모든 역이 서울에 있어도 1~9호선이 아니면 빠진다.
- * - 대상이 하나도 없으면 "뽑을 노선이 없습니다" 오류를 낸다.
+ * - 모든 역이 같은 확률이다. 환승역은 노선이 여럿이어도 한 역으로 센다.
+ * - 환승역이 나오면 그 역을 지나는 노선 가운데 하나를 같은 확률로 고른다.
+ * - 뽑을 역이 하나도 없으면 "뽑을 역이 없습니다" 오류를 낸다.
  */
-export function drawLine(lines: Line[], range: Range, rng: Rng): Line {
-  return pick(linesIn(lines, range), rng, '뽑을 노선이 없습니다');
+export function drawStop(stops: Stop[], rng: Rng): Stop {
+  if (stops.length === 0) throw new Error('뽑을 역이 없습니다');
+  return pick(pick(groupByStation(stops), rng), rng);
 }
 
-/**
- * 뽑힌 노선에서 역 하나를 뽑아 `line.stations`의 번호로 돌려준다. 대상 역은 모두 같은 확률이다.
- *
- * - far: 그 노선의 모든 역
- * - near: 서울에 있는 역만. 번호는 걸러낸 목록이 아니라 원래 목록 기준이다.
- * - 대상이 하나도 없으면 "뽑을 역이 없습니다" 오류를 낸다.
- */
-export function drawStation(line: Line, range: Range, rng: Rng): number {
-  const candidates = line.stations.flatMap((station, index) =>
-    range === 'far' || station.seoul ? [index] : [],
-  );
-  return pick(candidates, rng, '뽑을 역이 없습니다');
+function groupByStation(stops: Stop[]): Stop[][] {
+  const groups: Stop[][] = [];
+  for (const stop of stops) {
+    const group = groups.find(([known]) => isSameStation(stationOf(known!), stationOf(stop)));
+    if (group) group.push(stop);
+    else groups.push([stop]);
+  }
+  return groups;
 }
 
-function pick<T>(candidates: T[], rng: Rng, emptyMessage: string): T {
-  const picked = candidates[Math.floor(rng() * candidates.length)];
-  if (picked === undefined) throw new Error(emptyMessage);
-  return picked;
-}
+const stationOf = ({ line, station }: Stop) => line.stations[station]!;
+
+const pick = <T>(candidates: T[], rng: Rng): T => candidates[Math.floor(rng() * candidates.length)]!;

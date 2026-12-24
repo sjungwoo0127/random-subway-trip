@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { planRoute } from './route';
 import type { Line, Path, Rng } from './types';
 
-function line(names: string[], paths: Path[]): Line {
+function line(names: string[], paths: Omit<Path, 'minutes'>[]): Line {
   return {
     id: 'x',
     name: 'x',
     short: 'x',
     color: '#000000',
-    stations: names.map((name) => ({ name, seoul: true })),
-    paths,
+    wait: 3,
+    stations: names.map((name) => ({ name, lat: 37.5, lon: 127 })),
+    paths: paths.map((path) => ({ ...path, minutes: path.stops.map(() => 2) })),
   };
 }
 

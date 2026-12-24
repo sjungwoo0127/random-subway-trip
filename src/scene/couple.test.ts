@@ -10,7 +10,7 @@ type Moment = { view: View; one: Pose; two: Pose };
 
 /** 처음부터 도착하고 몇 초 뒤까지 진행하며 매 순간의 두 사람을 기록한다. */
 function record(reducedMotion = false): Moment[] {
-  const game = new Game(lines, () => 0.5, () => reducedMotion);
+  const game = new Game(() => 0.5, () => reducedMotion);
   const moments: Moment[] = [];
   const play = (done: (view: View) => boolean) => {
     for (let i = 0; i < 60 * 40 && !done(game.view); i++) {
@@ -21,11 +21,9 @@ function record(reducedMotion = false): Moment[] {
   };
 
   play((view) => view.clock > 1);
-  game.chooseRange('far');
+  game.chooseStops(lines.flatMap((line) => line.stations.map((_, station) => ({ line, station }))));
   play((view) => view.clock > 4);
   game.callTrain();
-  play((view) => view.screen === 'pass' && view.screenTime > 2);
-  game.board();
   play((view) => view.screen === 'ride' && view.ready && view.screenTime > 3);
   game.pullBrake();
   play((view) => view.screen === 'arrive' && view.screenTime > 5);
@@ -54,16 +52,14 @@ describe('두 사람의 동작', () => {
     expect(one.time).toBeLessThan(0.2);
   });
 
-  it('마주 보고 폰을 건네면, 다른 사람이 폰을 든다', () => {
-    const giving = find((view) => view.hand > 0.3);
-    expect([giving.one.tag, giving.two.tag]).toEqual(['give', 'give']);
-    expect([giving.one.flip, giving.two.flip]).toEqual([false, true]);
-
-    const given = find((view) => view.hand === 1);
-    expect([given.one.tag, given.two.tag]).toEqual(['stand', 'phone']);
+  it('열차 문이 열릴 때까지 폰을 건네지 않고 그대로 서서 기다린다', () => {
+    const opened = find((view) => view.trainDoor === 1);
+    expect([opened.one.tag, opened.two.tag]).toEqual(['phone', 'stand']);
+    const tags = new Set(moments.flatMap(({ one, two }) => [one.tag, two.tag]));
+    expect(tags).not.toContain('give');
   });
 
-  it('탑승하면 뒤돌아 열린 문 안으로 들어간다', () => {
+  it('문이 열리면 뒤돌아 열린 문 안으로 들어간다', () => {
     const walking = find((view) => view.walk > 0.5);
     expect([walking.one.tag, walking.two.tag]).toEqual(['leave', 'leave']);
     const inside = find((view) => view.walk === 1);

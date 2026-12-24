@@ -1,13 +1,12 @@
+import { kilometers, type Place } from '../src/domain/place.ts';
 import type { Line } from '../src/domain/types';
+import { timeSegments, type Trip } from './minutes.ts';
 
 /** 공식 역 파일의 한 행 */
-export interface OfficialRow {
+export interface OfficialRow extends Place {
   /** 노선번호와 역번호를 이은 값. 예: `I4102:1010` */
   key: string;
   name: string;
-  address: string;
-  lat: number;
-  lon: number;
 }
 
 /** 사람이 적은 노선별 역 순서 */
@@ -16,6 +15,10 @@ export interface OrderedLine {
   name: string;
   short: string;
   color: string;
+  /** 낮 시간 운행 간격의 절반을 어림한 값(분) */
+  wait: number;
+  /** 시간표에서 확인한 소요시간 */
+  trips: Trip[];
   /** 화면에 보일 역 이름과 공식 파일의 행 */
   stations: Record<string, string>;
   paths: { loop: boolean; stops: string[] }[];
@@ -44,6 +47,7 @@ export function normalizeName(official: string): string {
  * 1. 순서표의 모든 역이 가리키는 행이 공식 파일에 있고 이름이 같다.
  * 2. 공식 파일의 모든 행이 순서표에서 쓰였거나 제외 목록에 있다.
  * 3. 이웃한 두 역이 8km 넘게 떨어져 있지 않고, 자리를 맞바꿔도 경로가 짧아지지 않는다.
+ * 4. 소요시간을 적은 구간이 경로에 있고, 시간이 거리에 걸맞다.
  */
 export function reconcile(
   order: OrderedLine[],
@@ -64,7 +68,8 @@ export function reconcile(
       else if (!candidates) problems.add(`${line.name} ${name}: 공식 파일에 ${key} 행이 없습니다`);
       else problems.add(`${line.name} ${name}: ${key} 행의 이름은 ${normalizeName(candidates[0]!.name)}입니다`);
     }
-    for (const problem of [...checkPaths(line), ...checkGeography(line, found)]) {
+    const timed = timeSegments(line, (a, b) => gapBetween(found.get(a), found.get(b)));
+    for (const problem of [...checkPaths(line), ...checkGeography(line, found), ...timed.problems]) {
       problems.add(`${line.name}${problem}`);
     }
 
@@ -74,8 +79,16 @@ export function reconcile(
       name: line.name,
       short: line.short,
       color: line.color,
-      stations: names.map((name) => ({ name, seoul: found.get(name)?.address.startsWith('서울') ?? false })),
-      paths: line.paths.map(({ loop, stops }) => ({ stops: stops.map((stop) => names.indexOf(stop)), loop })),
+      wait: line.wait,
+      stations: names.map((name) => {
+        const { lat, lon } = found.get(name) ?? { lat: 0, lon: 0 };
+        return { name, lat: round(lat, 4), lon: round(lon, 4) };
+      }),
+      paths: line.paths.map(({ loop, stops }, i) => ({
+        stops: stops.map((stop) => names.indexOf(stop)),
+        loop,
+        minutes: timed.minutes[i]!.map((time) => round(time, 1)),
+      })),
     };
   });
 
@@ -112,25 +125,21 @@ function checkGeography(line: OrderedLine, found: Map<string, OfficialRow>): str
 
     for (let i = 0; i < known.length - (loop ? 0 : 1); i++) {
       const [before, a, b, after] = [pick(i - 1), pick(i)!, pick(i + 1)!, pick(i + 2)];
-      const gap = kilometers(a.at, b.at);
+      const gap = gapBetween(a.at, b.at);
       if (gap > MAX_GAP_KM && !allowed.has([a.stop, b.stop].toSorted().join())) {
         problems.push(` ${a.stop}–${b.stop}: ${gap.toFixed(1)}km 떨어져 있습니다`);
       }
-      const now = kilometers(before?.at, a.at) + kilometers(b.at, after?.at);
-      const swapped = kilometers(before?.at, b.at) + kilometers(a.at, after?.at);
+      const now = gapBetween(before?.at, a.at) + gapBetween(b.at, after?.at);
+      const swapped = gapBetween(before?.at, b.at) + gapBetween(a.at, after?.at);
       if (now > swapped + 1e-6) problems.push(` ${a.stop}–${b.stop}: 순서가 뒤바뀐 것 같습니다`);
     }
   }
   return problems;
 }
 
-const rad = (degrees: number) => (degrees * Math.PI) / 180;
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
-/** 두 역 사이의 직선거리. 한쪽이 없으면(종점 바깥) 0이다. */
-function kilometers(a: OfficialRow | undefined, b: OfficialRow | undefined): number {
-  if (!a || !b) return 0;
-  const h =
-    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
-  return 12_742 * Math.asin(Math.sqrt(h));
+/** 두 역 사이의 직선거리(km). 한쪽이 없으면(종점 바깥) 0이다. */
+function gapBetween(a: Place | undefined, b: Place | undefined): number {
+  return a && b ? kilometers(a, b) : 0;
 }

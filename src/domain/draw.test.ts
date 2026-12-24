@@ -1,110 +1,92 @@
 import { describe, expect, it } from 'vitest';
-import { drawLine, drawStation } from './draw';
-import type { Line, Rng } from './types';
+import { drawStop } from './draw';
+import type { Line, Rng, Stop } from './types';
 
-const SEOUL = true;
-const OUTSIDE = false;
-
-function line(id: string, name: string, stations: [string, boolean][]): Line {
+/** 역 이름과 위도. 위도 0.009도는 약 1km다. */
+function line(name: string, stations: [string, number][]): Line {
   return {
-    id,
+    id: name,
     name,
-    short: id,
+    short: name,
     color: '#000000',
-    stations: stations.map(([station, seoul]) => ({ name: station, seoul })),
-    paths: [{ stops: stations.map((_, i) => i), loop: false }],
+    wait: 3,
+    stations: stations.map(([station, lat]) => ({ name: station, lat, lon: 127 })),
+    paths: [{ stops: stations.map((_, i) => i), loop: false, minutes: stations.slice(1).map(() => 2) }],
   };
 }
 
-// 서울 밖의 역이 맨 앞과 가운데에 섞여 있다.
-const line3 = line('3', '3호선', [
-  ['원흥', OUTSIDE],
-  ['구파발', SEOUL],
-  ['지축', OUTSIDE],
-  ['안국', SEOUL],
-  ['옥수', SEOUL],
-]);
-const line2 = line('2', '2호선', [['성수', SEOUL], ['뚝섬', SEOUL]]);
-const line9 = line('9', '9호선', [['노들', SEOUL]]);
-// 모든 역이 서울에 있지만 1~9호선이 아니다.
-const sillim = line('sillim', '신림선', [['샛강', SEOUL], ['관악산', SEOUL]]);
-const gyeongchun = line('gyeongchun', '경춘선', [['상봉', SEOUL], ['춘천', OUTSIDE]]);
+const line2 = line('2호선', [['시청', 37.5], ['강남', 37.51], ['잠실', 37.52]]);
+const line5 = line('5호선', [['양평', 37.53], ['광화문', 37.54]]);
+const shinbundang = line('신분당선', [['강남', 37.512], ['판교', 37.55]]);
+const gyeongui = line('경의중앙선', [['양평', 38]]);
 
-const LINES = [sillim, line2, line3, gyeongchun, line9];
+const stopsOf = (...lines: Line[]): Stop[] => lines.flatMap((l) => l.stations.map((_, station) => ({ line: l, station })));
+const ALL = stopsOf(line2, line5, shinbundang, gyeongui);
 
-const always = (value: number): Rng => () => value;
+const nameOf = ({ line: l, station }: Stop) => l.stations[station]!.name;
+const fullNameOf = (stop: Stop) => `${stop.line.name} ${nameOf(stop)}`;
+
 const SMALLEST = 0;
 const LARGEST = 1 - Number.EPSILON / 2; // 1보다 작은 가장 큰 수
 
-/** 0~1을 고르게 나눈 값을 하나씩 넣어, 무엇이 몇 번 나왔는지 센다. */
-function tally<T>(times: number, draw: (rng: Rng) => T): Map<T, number> {
-  const counts = new Map<T, number>();
-  for (let i = 0; i < times; i++) {
-    const result = draw(always((i + 0.5) / times));
-    counts.set(result, (counts.get(result) ?? 0) + 1);
+/** 정해 둔 난수를 차례로 돌려준다. 첫 값은 역, 둘째 값은 노선을 정한다. */
+function sequence(...values: number[]): Rng {
+  let i = 0;
+  return () => values[i++ % values.length]!;
+}
+
+/** 두 난수를 0~1에서 고르게 바꿔 가며, 무엇이 몇 번 나왔는지 센다. */
+function tally(stops: Stop[], labelOf: (stop: Stop) => string, each = 60): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < each; i++) {
+    for (let j = 0; j < each; j++) {
+      const label = labelOf(drawStop(stops, sequence((i + 0.5) / each, (j + 0.5) / each)));
+      counts[label] = (counts[label] ?? 0) + 1;
+    }
   }
   return counts;
 }
 
-describe('drawLine', () => {
-  it('멀리: 모든 노선이 같은 횟수로 나온다', () => {
-    const counts = tally(500, (rng) => drawLine(LINES, 'far', rng).name);
-
-    expect(Object.fromEntries(counts)).toEqual({
-      '2호선': 100,
-      '3호선': 100,
-      '9호선': 100,
-      신림선: 100,
-      경춘선: 100,
-    });
+describe('drawStop', () => {
+  it('모든 역이 같은 횟수로 나오고, 환승역이라고 더 자주 나오지 않는다', () => {
+    const counts = tally(stopsOf(line2, line5, shinbundang), nameOf);
+    expect(counts).toEqual({ 시청: 600, 강남: 600, 잠실: 600, 양평: 600, 광화문: 600, 판교: 600 });
   });
 
-  it('가볍게: 1~9호선만 같은 횟수로 나오고, 신림선은 서울이어도 빠진다', () => {
-    const counts = tally(300, (rng) => drawLine(LINES, 'near', rng).name);
-
-    expect(Object.fromEntries(counts)).toEqual({ '2호선': 100, '3호선': 100, '9호선': 100 });
+  it('환승역이 나오면 그 역을 지나는 노선끼리 같은 횟수로 나온다', () => {
+    const counts = tally(ALL, fullNameOf, 70);
+    expect(counts['2호선 강남']).toBe(350);
+    expect(counts['신분당선 강남']).toBe(350);
+    expect(counts['2호선 시청']).toBe(700);
   });
 
-  it('난수가 가장 작거나 커도 목록 안의 노선이 나온다', () => {
-    expect(drawLine(LINES, 'far', always(SMALLEST))).toBe(sillim);
-    expect(drawLine(LINES, 'far', always(LARGEST))).toBe(line9);
-    expect(drawLine(LINES, 'near', always(SMALLEST))).toBe(line2);
-    expect(drawLine(LINES, 'near', always(LARGEST))).toBe(line9);
+  it('이름만 같고 멀리 떨어진 역은 서로 다른 역으로 센다', () => {
+    const counts = tally(ALL, fullNameOf, 70);
+    expect(counts['5호선 양평']).toBe(700);
+    expect(counts['경의중앙선 양평']).toBe(700);
   });
 
-  it('뽑을 노선이 없으면 오류를 낸다', () => {
-    expect(() => drawLine([], 'far', always(0.5))).toThrow('뽑을 노선이 없습니다');
-    expect(() => drawLine([sillim, gyeongchun], 'near', always(0.5))).toThrow('뽑을 노선이 없습니다');
-  });
-});
+  it('받은 목록에 없는 역이나 노선은 나오지 않는다', () => {
+    const near = ALL.filter((stop) => fullNameOf(stop) !== '신분당선 강남' && nameOf(stop) !== '잠실');
+    const counts = tally(near, fullNameOf, 60);
 
-describe('drawStation', () => {
-  const nameOf = (index: number) => line3.stations[index]?.name;
-
-  it('멀리: 노선의 모든 역이 같은 횟수로 나온다', () => {
-    const counts = tally(500, (rng) => nameOf(drawStation(line3, 'far', rng)));
-
-    expect(Object.fromEntries(counts)).toEqual({ 원흥: 100, 구파발: 100, 지축: 100, 안국: 100, 옥수: 100 });
+    expect(Object.keys(counts).toSorted()).toEqual(near.map(fullNameOf).toSorted());
+    expect(new Set(Object.values(counts))).toEqual(new Set([600]));
   });
 
-  it('가볍게: 서울에 있는 역만 같은 횟수로 나온다', () => {
-    const counts = tally(300, (rng) => nameOf(drawStation(line3, 'near', rng)));
-
-    expect(Object.fromEntries(counts)).toEqual({ 구파발: 100, 안국: 100, 옥수: 100 });
+  it('난수가 가장 작거나 커도 목록 안의 역이 나온다', () => {
+    expect(fullNameOf(drawStop(ALL, () => SMALLEST))).toBe('2호선 시청');
+    expect(fullNameOf(drawStop(ALL, () => LARGEST))).toBe('경의중앙선 양평');
+    expect(fullNameOf(drawStop(ALL, sequence(1.5 / 7, SMALLEST)))).toBe('2호선 강남');
+    expect(fullNameOf(drawStop(ALL, sequence(1.5 / 7, LARGEST)))).toBe('신분당선 강남');
   });
 
-  it('난수가 가장 작거나 커도, 원래 목록 기준의 번호를 돌려준다', () => {
-    expect(drawStation(line3, 'far', always(SMALLEST))).toBe(0); // 원흥
-    expect(drawStation(line3, 'far', always(LARGEST))).toBe(4); // 옥수
-    expect(drawStation(line3, 'near', always(SMALLEST))).toBe(1); // 구파발
-    expect(drawStation(line3, 'near', always(LARGEST))).toBe(4); // 옥수
+  it('갈 수 있는 역이 하나뿐이면 그 역이 나온다', () => {
+    const only = [{ line: line2, station: 2 }];
+    for (const value of [SMALLEST, 0.5, LARGEST]) expect(drawStop(only, () => value)).toBe(only[0]);
   });
 
   it('뽑을 역이 없으면 오류를 낸다', () => {
-    const empty = line('4', '4호선', []);
-    const outside = line('1', '1호선', [['인천', OUTSIDE], ['신창', OUTSIDE]]);
-
-    expect(() => drawStation(empty, 'far', always(0.5))).toThrow('뽑을 역이 없습니다');
-    expect(() => drawStation(outside, 'near', always(0.5))).toThrow('뽑을 역이 없습니다');
+    expect(() => drawStop([], () => 0.5)).toThrow('뽑을 역이 없습니다');
   });
 });

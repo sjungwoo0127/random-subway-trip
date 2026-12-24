@@ -1,9 +1,18 @@
 import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { drawLine, drawStation } from '../src/domain/draw';
-import type { Line, Range } from '../src/domain/types';
+import { drawStop } from '../src/domain/draw';
+import type { Place } from '../src/domain/place';
+import { reachable } from '../src/domain/travel';
+import type { Line } from '../src/domain/types';
 
 const lines: Line[] = JSON.parse(readFileSync('src/data/lines.json', 'utf8'));
+
+/** 시청 근처에서 위치를 허락한 폰 */
+const HERE: Place = { lat: 37.5663, lon: 126.9779 };
+test.use({ geolocation: { latitude: HERE.lat, longitude: HERE.lon }, permissions: ['geolocation'] });
+
+const MINUTES = { '30분': 30, '1시간': 60, '1시간 반': 90, '2시간': 120 };
+type Choice = keyof typeof MINUTES;
 
 /** 브라우저의 난수를 고정해, 무엇이 뽑혀야 하는지 미리 알 수 있게 한다. */
 async function open(page: Page, luck: number): Promise<string[]> {
@@ -21,27 +30,26 @@ async function open(page: Page, luck: number): Promise<string[]> {
   return errors;
 }
 
-function expected(range: Range, luck: number): string {
-  const line = drawLine(lines, range, () => luck);
-  const { name } = line.stations[drawStation(line, range, () => luck)]!;
+function expected(choice: Choice, luck: number, from = HERE): string {
+  const { line, station } = drawStop(reachable(lines, from, MINUTES[choice]), () => luck);
+  const { name } = line.stations[station]!;
   return `${line.name} ${name.endsWith('역') ? name : `${name}역`}에 도착했어요`;
 }
 
-const button = (page: Page, name: string) => page.getByRole('button', { name });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-async function rideToArrival(page: Page, range: '가볍게' | '멀리'): Promise<void> {
-  await button(page, range).click();
+async function rideToArrival(page: Page, choice?: Choice): Promise<void> {
+  if (choice) await button(page, choice).click();
   await button(page, '열차 부르기').click();
-  await button(page, '탑승').click({ timeout: 15_000 });
-  await expect(button(page, '브레이크')).toBeEnabled({ timeout: 10_000 });
+  await expect(button(page, '브레이크')).toBeEnabled({ timeout: 20_000 });
   await button(page, '브레이크').click();
   await expect(button(page, '다시 뽑기')).toBeVisible({ timeout: 20_000 });
 }
 
-/** 보이는 버튼이 모두 화면 안에 있고, 손가락으로 누를 만큼 크다. */
+/** 보이는 버튼과 고르는 칸이 모두 화면 안에 있고, 손가락으로 누를 만큼 크다. */
 async function expectButtonsFit(page: Page): Promise<void> {
   const { width, height } = page.viewportSize()!;
-  for (const box of await Promise.all((await page.getByRole('button').all()).map((b) => b.boundingBox()))) {
+  for (const box of await Promise.all((await page.locator('button:visible, select:visible').all()).map((b) => b.boundingBox()))) {
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
@@ -51,13 +59,13 @@ async function expectButtonsFit(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 }
 
-for (const [range, name, luck] of [['near', '가볍게', 0.31], ['far', '멀리', 0.72]] as const) {
-  test(`${name}: 처음부터 도착까지 가고, 뽑힌 역에 도착한다`, async ({ page }) => {
+for (const [choice, luck] of [['30분', 0.31], ['1시간 반', 0.72]] as const) {
+  test(`${choice}: 지금 위치에서 그 시간 안에 갈 수 있는 역에 도착한다`, async ({ page }) => {
     const errors = await open(page, luck);
     await expectButtonsFit(page);
-    await rideToArrival(page, name);
+    await rideToArrival(page, choice);
 
-    await expect(page.getByRole('status')).toHaveText(expected(range, luck));
+    await expect(page.getByRole('status')).toHaveText(expected(choice, luck));
     await expectButtonsFit(page);
 
     await button(page, '다시 뽑기').click();
@@ -65,6 +73,46 @@ for (const [range, name, luck] of [['near', '가볍게', 0.31], ['far', '멀리'
     expect(errors).toEqual([]);
   });
 }
+
+test('출발역: 위치를 허락하지 않으면 역을 골라 거기서 떠난다', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await context.clearPermissions();
+  await open(page, 0.6);
+  await button(page, '1시간').click();
+  await expect(page.getByText('지금 위치를 알 수 없어요.').first()).toBeVisible();
+  await expectButtonsFit(page);
+
+  await expect(button(page, '여기서 출발')).toBeDisabled();
+  await page.getByLabel('노선').selectOption('3호선');
+  await expect(button(page, '여기서 출발')).toBeDisabled();
+  await page.getByLabel('출발역').selectOption('대화');
+  await button(page, '여기서 출발').click();
+  await rideToArrival(page);
+
+  const daehwa = lines.find(({ name }) => name === '3호선')!.stations.find(({ name }) => name === '대화')!;
+  await expect(page.getByRole('status')).toHaveText(expected('1시간', 0.6, daehwa));
+});
+
+test('지하철이 닿지 않는 곳이면 까닭을 알리고, 시간을 다시 고를 수 있다', async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 35.1796, longitude: 129.0756 });
+  await open(page, 0.5);
+  await button(page, '2시간').click();
+  await expect(page.getByText('그 시간 안에 갈 수 있는 역이 없어요.').first()).toBeVisible();
+
+  await button(page, '시간 다시 고르기').click();
+  await expect(button(page, '2시간')).toBeEnabled();
+});
+
+test('위치를 이 폰 밖으로 보내지 않는다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 0.5);
+  await page.waitForLoadState('networkidle');
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(request.url()));
+  await rideToArrival(page, '1시간');
+
+  expect(sent).toEqual([]);
+});
 
 test('버튼은 화면이 떠오르는 어느 순간에도 누를 만큼 크다', async ({ page }) => {
   await open(page, 0.5);
@@ -83,19 +131,18 @@ test('버튼은 화면이 떠오르는 어느 순간에도 누를 만큼 크다'
     }),
   );
 
-  expect(sizes).toHaveLength(7 * 101);
+  expect(sizes).toHaveLength(10 * 101);
   expect(sizes.filter(({ size }) => size < 44)).toEqual([]);
 });
 
-test('브레이크를 아래로 끌어당겨도 멈추고, 범위 바꾸기로 처음에 돌아간다', async ({ page }) => {
+test('브레이크를 아래로 끌어당겨도 멈추고, 시간 바꾸기로 처음에 돌아간다', async ({ page }) => {
   await open(page, 0.5);
-  await button(page, '가볍게').click();
+  await button(page, '1시간').click();
   await button(page, '열차 부르기').click();
-  await button(page, '탑승').click({ timeout: 15_000 });
-  // 걸어 들어가는 동안 눌러도 소용없는 버튼을 남겨두지 않는다.
-  await expect(button(page, '탑승')).toBeHidden({ timeout: 500 });
+  // 열차가 오고 타는 동안 눌러도 소용없는 버튼을 남겨두지 않는다.
+  await expect(page.locator('button:visible')).toHaveCount(0, { timeout: 500 });
   const brake = button(page, '브레이크');
-  await expect(brake).toBeEnabled({ timeout: 10_000 });
+  await expect(brake).toBeEnabled({ timeout: 20_000 });
 
   const box = (await brake.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 20);
@@ -104,8 +151,8 @@ test('브레이크를 아래로 끌어당겨도 멈추고, 범위 바꾸기로 �
   await expect(brake).toBeDisabled();
   await page.mouse.up();
 
-  await button(page, '범위 바꾸기').click({ timeout: 20_000 });
-  await expect(button(page, '가볍게')).toBeVisible();
+  await button(page, '시간 바꾸기').click({ timeout: 20_000 });
+  await expect(button(page, '30분')).toBeVisible();
 });
 
 test('키보드만으로 도착까지 간다', async ({ page, browserName }) => {
@@ -115,7 +162,7 @@ test('키보드만으로 도착까지 간다', async ({ page, browserName }) => 
 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  for (const name of ['열차 부르기', '탑승', '브레이크', '다시 뽑기']) {
+  for (const name of ['열차 부르기', '브레이크', '다시 뽑기']) {
     await expect(button(page, name)).toBeFocused({ timeout: 10_000 });
     await page.keyboard.press(name === '브레이크' ? 'Space' : 'Enter');
   }
@@ -126,10 +173,10 @@ test('움직임 줄이기 설정이면 빠르게 도착한다', async ({ page })
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 0.72);
   const started = Date.now();
-  await rideToArrival(page, '멀리');
+  await rideToArrival(page, '2시간');
 
   expect(Date.now() - started).toBeLessThan(8_000);
-  await expect(page.getByRole('status')).toHaveText(expected('far', 0.72));
+  await expect(page.getByRole('status')).toHaveText(expected('2시간', 0.72));
 });
 
 test('가만히 있어도 그림이 살아 움직이고, 움직임 줄이기 설정이면 멈춘다', async ({ page }) => {

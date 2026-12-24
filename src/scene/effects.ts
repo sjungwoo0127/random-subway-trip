@@ -20,13 +20,6 @@ export function drawSurprise(b: Brush, { lineTime, calm }: View): void {
   effect(b, 'bang', 16, 160, lineTime - 0.08);
 }
 
-/** 폰이 건너갈 때의 반짝임 */
-export function drawGiving(b: Brush, { hand, calm }: View): void {
-  if (calm || hand <= 0.3 || hand >= 1) return;
-  effect(b, 'sparkle', 0, 186, (hand - 0.3) * 0.7);
-  effect(b, 'sparkle', 7, 180, (hand - 0.5) * 0.7);
-}
-
 /** 열차가 멈추면서 내뿜는 김 */
 export function drawSteam(b: Brush, { train, trainDoor, calm }: View): void {
   if (calm || train < 0.985) return;

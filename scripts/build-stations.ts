@@ -23,7 +23,6 @@ export function loadInputs(): Inputs {
   const rows = sheet.map((cells): OfficialRow => ({
     key: `${cells.C}:${cells.A}`,
     name: cells.B!,
-    address: cells.M!.trim(),
     lat: Number(cells.J),
     lon: Number(cells.K),
   }));

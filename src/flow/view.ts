@@ -1,6 +1,6 @@
 import type { Line } from '../domain/types';
 
-export type Screen = 'range' | 'line' | 'pass' | 'ride' | 'arrive';
+export type Screen = 'range' | 'line' | 'ride' | 'arrive';
 
 /** 지금 이 순간의 모습. 화면은 이 값을 읽어서 그리기만 한다. */
 export interface View {
@@ -28,8 +28,6 @@ export interface View {
   train: number;
   /** 승강장에서 본 열차 문이 열린 정도 */
   trainDoor: number;
-  /** 폰이 옆 사람에게 넘어간 정도 */
-  hand: number;
   /** 두 사람이 열차로 걸어 들어간 정도 */
   walk: number;
   /** 화면이 어두워진 정도 */
@@ -67,7 +65,6 @@ export function initialView(screen: Screen): View {
     flip: 0,
     train: 0,
     trainDoor: 0,
-    hand: 0,
     walk: 0,
     fade: 0,
     door: 0,
