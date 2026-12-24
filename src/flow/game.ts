@@ -5,7 +5,7 @@ import type { Line, Range, Rng } from '../domain/types';
 import { clamp, settle, smooth, Timeline } from './timeline';
 import { initialView, type Screen, type View } from './view';
 
-/** 역명판에 적힌 이름. 가렸거나 종점이면 이웃 역이 빈 글자다. */
+/** 역명판에 적힌 이름. 역 이름을 가렸으면 name이 노선 이름이다. 가렸거나 종점이면 이웃 역이 빈 글자다. */
 export interface Sign {
   name: string;
   previous: string;
@@ -129,12 +129,12 @@ export class Game {
   }
 
   /**
-   * 지금 창밖에 보여줄 k번째 역명판. 멈추기 전에 결과를 짐작하지 못하도록 뽑힌 역이 아니면 이름을 가리고,
+   * 지금 창밖에 보여줄 k번째 역명판. 결과를 짐작하지 못하도록 뽑힌 역이 아니면 역 이름 대신 노선 이름만 적고,
    * 뽑힌 역도 이웃 역은 멈춘 뒤에 보여준다.
    */
   signAt(k: number): Sign {
     const { braking, speed, line } = this.view;
-    if (!braking || k !== this.stop) return { name: '?', previous: '', next: '' };
+    if (!braking || k !== this.stop) return { name: line!.name, previous: '', next: '' };
 
     const nameAt = (i: number) => line!.stations[this.route(i)]!.name;
     const name = nameAt(0);
@@ -159,7 +159,7 @@ export class Game {
     const { view } = this;
     view.screen = 'ride';
     view.pos = this.reducedMotion() ? STATION_GAP : STATION_GAP / 2;
-    view.led = '출발합니다';
+    view.led = view.line!.name;
     this.riding = true;
     this.rideTime = 0;
     this.calmTime = 0;
@@ -194,7 +194,6 @@ export class Game {
     view.pos += view.speed * dt;
     view.ready = view.speed === CRUISE_SPEED;
     view.lean = view.ready ? view.lean * 0.94 : -0.1;
-    if (this.rideTime > 1) view.led = '어디서 내릴까?';
   }
 
   private slowDown(brake: { plan: BrakePlan; time: number }, dt: number): void {
@@ -215,7 +214,6 @@ export class Game {
     if (this.calmTime < CALM_SECONDS) return;
     this.calmTime -= CALM_SECONDS;
     view.pos += STATION_GAP;
-    view.led = '어디서 내릴까?';
   }
 
   private stopAt(stop: number): void {

@@ -82,6 +82,7 @@ function drawSign(b: Brush, line: Line, sign: Sign, center: number, { width, hei
   const middle = y + height - band / 2;
   b.text(sign.name, center, y + (height - band) / 2 + 1, { size: height * 0.52, max: width - 16, color: INK });
   b.text(sign.previous, left + 6, middle, { size, max: width * 0.28, weight: 700, color, align: 'left' });
-  b.text(line.name, center, middle, { size, max: width * 0.26, color });
+  // 역 이름을 가린 역명판에는 노선 이름이 이미 크게 적혀 있다.
+  if (sign.name !== line.name) b.text(line.name, center, middle, { size, max: width * 0.26, color });
   b.text(sign.next, left + width - 6, middle, { size, max: width * 0.28, weight: 700, color, align: 'right' });
 }

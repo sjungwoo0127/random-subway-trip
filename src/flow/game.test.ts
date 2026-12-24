@@ -180,7 +180,7 @@ describe('폰 넘기기', () => {
 
       game.board();
       until(game, () => game.view.screen === 'ride');
-      expect(game.view.led).toBe('출발합니다');
+      expect(game.view.led).toBe(game.view.line!.name);
     }
   });
 });
@@ -258,7 +258,7 @@ describe('역 뽑기', () => {
     expect(arrivedAt(game)).toBe(arrivedAt(arriveWith(() => 0.42)));
   });
 
-  it('멈출 때까지 전광판에 역 이름이 나오지 않고, 멈춘 뒤에야 도착한 역을 알린다', () => {
+  it('출발부터 멈출 때까지 전광판에는 몇 호선인지만 나오고, 멈춘 뒤에야 도착한 역을 알린다', () => {
     const game = start(() => 0.42);
     game.chooseRange('far');
     game.callTrain();
@@ -272,24 +272,29 @@ describe('역 뽑기', () => {
       shown.add(game.view.led);
       return game.view.braking && game.view.speed === 0;
     });
-    expect([...shown]).toEqual(['출발합니다', '어디서 내릴까?']);
+    expect([...shown]).toEqual([game.view.line!.name]);
     until(game, () => game.view.screen === 'arrive');
 
     expect(game.view.led).toBe(`${arrivedAt(game)}입니다`);
     expect(game.view.message).toBe(`${game.view.line!.name} ${arrivedAt(game)}역에 도착했어요`);
   });
 
-  it('창밖의 역명판은 뽑힌 역에만 이름이 있고, 이웃 역은 멈춘 뒤에 나타난다', () => {
-    const game = rideWith(() => 0.42);
+  it('창밖의 역명판에는 출발할 때부터 몇 호선인지만 나오고, 뽑힌 역에서만 역 이름이 나온다', () => {
+    const game = start(() => 0.42);
+    game.chooseRange('far');
+    game.callTrain();
+    until(game, () => game.view.screen === 'pass');
+    game.board();
+    until(game, () => game.view.screen === 'ride');
     const seen = () => {
       const near = Math.round(game.view.pos / STATION_GAP);
       return [near - 1, near, near + 1].map((k) => game.signAt(k));
     };
-    const hidden = { name: '?', previous: '', next: '' };
-    for (let i = 0; i < 60; i++) {
-      game.tick(FRAME);
+    const hidden = { name: game.view.line!.name, previous: '', next: '' };
+    until(game, () => {
       expect(seen()).toEqual([hidden, hidden, hidden]);
-    }
+      return game.view.ready && game.view.screenTime > 4;
+    });
 
     game.pullBrake();
     const signs = new Map<string, object>();
