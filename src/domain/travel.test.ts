@@ -20,7 +20,7 @@ function line(name: string, stations: [string, Place][], { wait = 3, loop = fals
     short: name,
     color: '#000000',
     wait,
-    stations: stations.map(([station, place]) => ({ name: station, ...place })),
+    stations: stations.map(([station, place]) => ({ name: station, seoul: true, ...place })),
     paths: [{ stops: stations.map((_, i) => i), loop, minutes }],
   };
 }
@@ -108,10 +108,11 @@ describe('reachable', () => {
 
 describe('isSameStation', () => {
   it('이름이 같고 1km 안에 있을 때만 같은 역이다', () => {
-    const here = { name: '양평', ...at(0) };
-    expect(isSameStation(here, { name: '양평', ...at(0.9) })).toBe(true);
-    expect(isSameStation(here, { name: '양평', ...at(53) })).toBe(false);
-    expect(isSameStation(here, { name: '이수', ...at(0.1) })).toBe(false);
+    const named = (name: string, km: number) => ({ name, seoul: true, ...at(km) });
+    const here = named('양평', 0);
+    expect(isSameStation(here, named('양평', 0.9))).toBe(true);
+    expect(isSameStation(here, named('양평', 53))).toBe(false);
+    expect(isSameStation(here, named('이수', 0.1))).toBe(false);
   });
 });
 

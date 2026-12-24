@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { drawStop } from './draw';
+import { drawStop, rangeDeck, stopsDeck } from './draw';
+import { drawLine, drawStation } from './range';
 import type { Line, Rng, Stop } from './types';
 
 /** 역 이름과 위도. 위도 0.009도는 약 1km다. */
 function line(name: string, stations: [string, number][]): Line {
   return {
-    id: name,
+    id: name.replace('호선', ''),
     name,
     short: name,
     color: '#000000',
     wait: 3,
-    stations: stations.map(([station, lat]) => ({ name: station, lat, lon: 127 })),
+    stations: stations.map(([station, lat]) => ({ name: station, seoul: lat < 37.6, lat, lon: 127 })),
     paths: [{ stops: stations.map((_, i) => i), loop: false, minutes: stations.slice(1).map(() => 2) }],
   };
 }
@@ -88,5 +89,33 @@ describe('drawStop', () => {
 
   it('뽑을 역이 없으면 오류를 낸다', () => {
     expect(() => drawStop([], () => 0.5)).toThrow('뽑을 역이 없습니다');
+  });
+});
+
+describe('rangeDeck', () => {
+  const lines = [line2, line5, shinbundang, gyeongui];
+
+  it('가볍게와 멀리는 노선을 먼저, 그 노선의 역을 다음에 뽑는다', () => {
+    for (const range of ['near', 'far'] as const) {
+      for (const [first, second] of [[0, 0], [0.4, 0.9], [0.99, 0.5]] as const) {
+        const drawn = drawLine(lines, range, () => first);
+        const station = drawStation(drawn, range, () => second);
+        expect(rangeDeck(lines, range).draw(sequence(first, second))).toEqual({ line: drawn, station });
+      }
+    }
+  });
+
+  it('뽑힐 수 있는 노선을 알려준다', () => {
+    expect(rangeDeck(lines, 'near').lines).toEqual([line2, line5]);
+    expect(rangeDeck(lines, 'far').lines).toEqual(lines);
+  });
+});
+
+describe('stopsDeck', () => {
+  it('받은 역 가운데서 뽑고, 그 역들의 노선을 겹치지 않게 알려준다', () => {
+    const deck = stopsDeck(ALL);
+    expect(deck.lines).toEqual([line2, line5, shinbundang, gyeongui]);
+    expect(deck.draw(() => 0.42)).toBe(drawStop(ALL, () => 0.42));
+    expect(stopsDeck(ALL.slice(0, 3)).lines).toEqual([line2]);
   });
 });

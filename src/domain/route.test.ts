@@ -9,7 +9,7 @@ function line(names: string[], paths: Omit<Path, 'minutes'>[]): Line {
     short: 'x',
     color: '#000000',
     wait: 3,
-    stations: names.map((name) => ({ name, lat: 37.5, lon: 127 })),
+    stations: names.map((name) => ({ name, seoul: true, lat: 37.5, lon: 127 })),
     paths: paths.map((path) => ({ ...path, minutes: path.stops.map(() => 2) })),
   };
 }

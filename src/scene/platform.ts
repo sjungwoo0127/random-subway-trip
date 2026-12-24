@@ -10,7 +10,7 @@ const WINDOWS = [75, 147];
 const DOORS = [39, 111, 183];
 const RIDERS = ['bear', 'rabbit', 'penguin'];
 
-/** 시간 고르기와 노선 뽑기가 벌어지는 승강장 */
+/** 범위 고르기와 노선 뽑기가 벌어지는 승강장 */
 export function drawPlatform(b: Brush, view: View): void {
   b.sprite('platform', BACKDROP.x, BACKDROP.y);
   headlight(b, view.train);

@@ -63,12 +63,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 button:focus-visible, select:focus-visible { outline: 4px solid #58b0ff; outline-offset: 3px; }
 
 /* 눌리면 아래로 들어가는 도트 버튼 */
-.main, .sub, .choices button, select {
+.main, .sub, .choices > button, select {
   background: var(--cream);
   color: var(--ink);
   box-shadow: var(--edge), inset 0 var(--dot) #ffffff, inset 0 calc(-2 * var(--dot)) #e3c9ab, 0 calc(3 * var(--dot)) rgb(20 14 34 / .4);
 }
-:is(.main, .sub, .choices button):active {
+:is(.main, .sub, .choices > button):active {
   translate: 0 var(--dot);
   box-shadow: var(--edge), inset 0 calc(2 * var(--dot)) #e3c9ab, 0 calc(2 * var(--dot)) rgb(20 14 34 / .4);
 }
@@ -103,31 +103,59 @@ button:focus-visible, select:focus-visible { outline: 4px solid #58b0ff; outline
   font-weight: 700;
 }
 
-.choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 10px; }
-.choices button {
+.choices { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 10px; }
+.choices > button {
   display: grid;
   justify-items: center;
   align-content: start;
-  padding: calc(2 * var(--dot)) 0 clamp(10px, 1.8dvh, 16px);
+  padding: calc(2 * var(--dot)) 0 clamp(8px, 1.6dvh, 14px);
 }
-.choices b { font-size: min(17px, 3.7dvh); line-height: 1.5; white-space: nowrap; }
-/* 가로로 이어 붙인 여덟 장을 한 장씩 넘긴다. 한 장은 44칸이고, 열차가 있는 가운데만 보여준다. */
+.choices b { font-size: min(21px, 4.4dvh); line-height: 1.3; }
+.choices span { font-size: min(14px, 3.4dvh); font-weight: 600; white-space: nowrap; }
+/* 가로로 이어 붙인 여덟 장을 한 장씩 넘긴다. 한 장은 44칸이고, 카드에 들어가는 가운데만 보여준다. */
 .choices i {
-  --wide: 20;
+  --wide: 28;
   width: calc(var(--wide) * var(--dot));
   height: calc(17 * var(--dot));
-  background: url("./art/route-far.png") calc((var(--wide) - 44) / 2 * var(--dot)) 0 / calc(352 * var(--dot)) 100%;
+  background: calc((var(--wide) - 44) / 2 * var(--dot)) 0 / calc(352 * var(--dot)) 100%;
   image-rendering: pixelated;
-  animation: ride 2.4s steps(8) infinite;
+  animation: ride 1.2s steps(8) infinite;
 }
-/* 멀리 갈수록 빨리 달린다. */
-.choices :nth-child(2) i { animation-duration: 1.6s; }
-.choices :nth-child(3) i { animation-duration: 1.1s; }
-.choices :nth-child(4) i { animation-duration: .7s; }
+.choices .near { background-image: url("./art/route-near.png"); animation-duration: 1.6s; }
+.choices .far { background-image: url("./art/route-far.png"); animation-duration: .8s; }
+.choices .clock { background-image: url("./art/clock.png"); }
 @keyframes ride { to { background-position-x: calc(((var(--wide) - 44) / 2 - 352) * var(--dot)); } }
-/* 위치를 찾는 동안에는 고른 시간만 밝게 남긴다. */
+/* 위치를 찾는 동안에는 시간 카드만 밝게 남긴다. */
 .choices button:disabled { cursor: default; }
-.choices button:disabled:not(.chosen) { filter: brightness(.55); }
+.choices > button:disabled:not([data-act=times]) { filter: brightness(.55); }
+
+/* 카드 위로 펼쳐지는 시간 메뉴 */
+.more::after {
+  content: "";
+  display: inline-block;
+  --row: linear-gradient(var(--coral) 0 0);
+  width: calc(5 * var(--dot));
+  height: calc(3 * var(--dot));
+  margin-left: 5px;
+  vertical-align: middle;
+  background: var(--row) top / 100% 34%, var(--row) center / 60% 34%, var(--row) bottom / 20% 34%;
+  background-repeat: no-repeat;
+}
+[aria-expanded=true] .more::after { rotate: 180deg; }
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 5 * var(--dot));
+  width: 178px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: var(--edge), 0 calc(3 * var(--dot)) rgb(20 14 34 / .4);
+  animation: rise .15s ease-out;
+}
+.menu p { padding: 8px 16px 6px; background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 700; }
+.menu button { display: block; width: 100%; height: 46px; padding-inline: 16px; font-size: 17px; font-weight: 700; text-align: left; }
+.menu button + button { border-top: 2px solid #e3c9ab; }
+.menu button:is(:hover, :active) { background: #ffd9b8; }
 
 /* 고르는 칸은 위에, 버튼은 아래에 두어 두 사람을 가리지 않는다. */
 form { flex: 1; display: grid; grid-template: auto 1fr / 1fr 1fr; gap: 16px; margin-top: calc(4 * var(--dot)); }
@@ -194,6 +222,6 @@ select {
 noscript { position: absolute; inset: auto 24px 24px; }
 
 @media (prefers-reduced-motion: reduce) {
-  section, .choices i, .brake:enabled span { animation: none; }
+  section, .choices i, .menu, .brake:enabled span { animation: none; }
   .brake span { transition: none; }
 }

@@ -1,10 +1,15 @@
 import type { Place } from './place';
 
+/** 가볍게(서울 1~9호선) 또는 멀리(수도권 전체) */
+export type Range = 'near' | 'far';
+
 /** 0 이상 1 미만의 난수를 돌려준다. 테스트에서는 정해진 값을 넣는다. */
 export type Rng = () => number;
 
 export interface Station extends Place {
   name: string;
+  /** 도로명주소가 서울로 시작하는 역 */
+  seoul: boolean;
 }
 
 export interface Path {

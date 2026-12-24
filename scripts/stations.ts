@@ -7,6 +7,7 @@ export interface OfficialRow extends Place {
   /** 노선번호와 역번호를 이은 값. 예: `I4102:1010` */
   key: string;
   name: string;
+  address: string;
 }
 
 /** 사람이 적은 노선별 역 순서 */
@@ -81,8 +82,8 @@ export function reconcile(
       color: line.color,
       wait: line.wait,
       stations: names.map((name) => {
-        const { lat, lon } = found.get(name) ?? { lat: 0, lon: 0 };
-        return { name, lat: round(lat, 4), lon: round(lon, 4) };
+        const { address, lat, lon } = found.get(name) ?? { address: '', lat: 0, lon: 0 };
+        return { name, seoul: address.startsWith('서울'), lat: round(lat, 4), lon: round(lon, 4) };
       }),
       paths: line.paths.map(({ loop, stops }, i) => ({
         stops: stops.map((stop) => names.indexOf(stop)),

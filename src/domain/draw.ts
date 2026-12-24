@@ -1,5 +1,30 @@
+import { pick } from './pick';
+import { drawLine, drawStation, linesIn } from './range';
 import { isSameStation } from './travel';
-import type { Rng, Stop } from './types';
+import type { Line, Range, Rng, Stop } from './types';
+
+/** 무엇이 나올 수 있고, 어떻게 뽑는가 */
+export interface Deck {
+  /** 뽑힐 수 있는 노선. 승강장 전광판에 지나간다. */
+  lines: Line[];
+  draw: (rng: Rng) => Stop;
+}
+
+/** 가볍게와 멀리. 노선을 먼저 뽑고, 그 노선에서 역을 뽑는다. */
+export function rangeDeck(lines: Line[], range: Range): Deck {
+  return {
+    lines: linesIn(lines, range),
+    draw: (rng) => {
+      const line = drawLine(lines, range, rng);
+      return { line, station: drawStation(line, range, rng) };
+    },
+  };
+}
+
+/** 시간 안에 갈 수 있는 역들. 역을 바로 뽑는다. */
+export function stopsDeck(stops: Stop[]): Deck {
+  return { lines: [...new Set(stops.map(({ line }) => line))], draw: (rng) => drawStop(stops, rng) };
+}
 
 /**
  * 갈 수 있는 역 가운데 하나를 뽑는다.
@@ -9,8 +34,8 @@ import type { Rng, Stop } from './types';
  * - 뽑을 역이 하나도 없으면 "뽑을 역이 없습니다" 오류를 낸다.
  */
 export function drawStop(stops: Stop[], rng: Rng): Stop {
-  if (stops.length === 0) throw new Error('뽑을 역이 없습니다');
-  return pick(pick(groupByStation(stops), rng), rng);
+  const nothing = '뽑을 역이 없습니다';
+  return pick(pick(groupByStation(stops), rng, nothing), rng, nothing);
 }
 
 function groupByStation(stops: Stop[]): Stop[][] {
@@ -24,5 +49,3 @@ function groupByStation(stops: Stop[]): Stop[][] {
 }
 
 const stationOf = ({ line, station }: Stop) => line.stations[station]!;
-
-const pick = <T>(candidates: T[], rng: Rng): T => candidates[Math.floor(rng() * candidates.length)]!;

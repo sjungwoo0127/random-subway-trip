@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lines from '../data/lines.json';
-import { drawStop } from '../domain/draw';
+import { type Deck, drawStop, rangeDeck, stopsDeck } from '../domain/draw';
 import { CRUISE_SPEED, STATION_GAP } from '../domain/motion';
 import { reachable } from '../domain/travel';
 import type { Rng, Stop } from '../domain/types';
@@ -8,10 +8,14 @@ import { Game } from './game';
 
 const FRAME = 1 / 60;
 
-/** 모든 노선의 모든 역 */
-const ALL: Stop[] = lines.flatMap((line) => line.stations.map((_, station) => ({ line, station })));
+const NEAR = rangeDeck(lines, 'near');
+const FAR = rangeDeck(lines, 'far');
 /** 시청 근처에서 30분 안에 갈 수 있는 역 */
-const NEAR = reachable(lines, { lat: 37.5663, lon: 126.9779 }, 30);
+const STOPS = reachable(lines, { lat: 37.5663, lon: 126.9779 }, 30);
+const HALF_HOUR = stopsDeck(STOPS);
+/** 한 노선의 역들 */
+const only = (name: string): Stop[] =>
+  lines.filter((line) => line.name === name).flatMap((line) => line.stations.map((_, station) => ({ line, station })));
 
 function start(rng: Rng = () => 0.5, reducedMotion = false): Game {
   return new Game(rng, () => reducedMotion);
@@ -28,16 +32,16 @@ function until(game: Game, done: () => boolean, limit = 40): number {
   return time;
 }
 
-function rideWith(rng: Rng, stops = ALL, reducedMotion = false): Game {
+function rideWith(rng: Rng, deck: Deck = FAR, reducedMotion = false): Game {
   const game = start(rng, reducedMotion);
-  game.chooseStops(stops);
+  game.chooseDeck(deck);
   game.callTrain();
   until(game, () => game.view.screen === 'ride' && game.view.ready);
   return game;
 }
 
-function arriveWith(rng: Rng, stops = ALL, reducedMotion = false): Game {
-  const game = rideWith(rng, stops, reducedMotion);
+function arriveWith(rng: Rng, deck: Deck = FAR, reducedMotion = false): Game {
+  const game = rideWith(rng, deck, reducedMotion);
   game.pullBrake();
   until(game, () => game.view.screen === 'arrive');
   return game;
@@ -46,7 +50,7 @@ function arriveWith(rng: Rng, stops = ALL, reducedMotion = false): Game {
 const arrivedAt = (game: Game) => game.signAt(game.view.pos / STATION_GAP).name;
 
 describe('화면 순서', () => {
-  it('시간 고르기에서 시작해 도착까지 차례로 지나간다', () => {
+  it('범위 고르기에서 시작해 도착까지 차례로 지나간다', () => {
     const game = start();
     const screens = [game.view.screen];
     const record = () => {
@@ -54,7 +58,7 @@ describe('화면 순서', () => {
       return game.view.ready;
     };
 
-    game.chooseStops(NEAR);
+    game.chooseDeck(NEAR);
     record();
     game.callTrain();
     until(game, record);
@@ -64,11 +68,12 @@ describe('화면 순서', () => {
     expect(screens).toEqual(['range', 'line', 'ride', 'arrive']);
   });
 
-  it.each([['30분 안', NEAR], ['모든 역', ALL]])('%s: 뽑힌 노선의 뽑힌 역 정중앙에 도착한다', (_, stops) => {
+  it.each([['가볍게', NEAR], ['멀리', FAR], ['30분 안', HALF_HOUR]])('%s: 뽑힌 노선의 뽑힌 역 정중앙에 도착한다', (name, deck) => {
     for (const value of [0, 0.21, 0.5, 0.77, 0.999]) {
       const rng = () => value;
-      const { line, station } = drawStop(stops, rng);
-      const game = arriveWith(rng, stops);
+      const { line, station } = deck.draw(rng);
+      const game = arriveWith(rng, deck);
+      if (name === '가볍게') expect(line.stations[station]!.seoul).toBe(true);
 
       expect(game.view.line).toBe(line);
       expect(game.view.pos % STATION_GAP).toBe(0);
@@ -76,15 +81,14 @@ describe('화면 순서', () => {
     }
   });
 
-  it('다시 뽑기는 같은 역들 가운데서 노선부터, 시간 바꾸기는 처음부터 시작한다', () => {
-    const line9 = ALL.filter(({ line }) => line.name === '9호선');
-    const game = arriveWith(() => 0.999, line9);
+  it('다시 뽑기는 같은 범위로 노선부터, 범위 바꾸기는 처음부터 시작한다', () => {
+    const game = arriveWith(() => 0.999, NEAR);
     game.redraw();
     expect(game.view).toMatchObject({ screen: 'line', ready: true, line: null, board: null });
 
     game.callTrain();
     until(game, () => game.view.screen === 'ride' && game.view.ready);
-    expect(game.view.line?.name).toBe('9호선'); // 받은 역을 잊었다면 다른 노선이 나온다
+    expect(game.view.line?.name).toBe('9호선'); // 범위가 '멀리'로 바뀌었다면 마지막 노선인 에버라인이 나온다
 
     game.pullBrake();
     until(game, () => game.view.screen === 'arrive');
@@ -94,7 +98,7 @@ describe('화면 순서', () => {
 
   it('문이 열리면 아무것도 누르지 않아도 두 사람이 타고 출발한다', () => {
     const game = start();
-    game.chooseStops(NEAR);
+    game.chooseDeck(NEAR);
     game.callTrain();
     until(game, () => game.view.walk > 0);
     expect(game.view.trainDoor).toBe(1);
@@ -109,7 +113,7 @@ describe('입력', () => {
   it('진행 중에는 연타해도 다시 뽑지 않는다', () => {
     let draws = 0;
     const game = start(() => (draws++, 0.5));
-    game.chooseStops(ALL);
+    game.chooseDeck(FAR);
     game.callTrain();
     const once = draws;
     game.callTrain();
@@ -131,8 +135,8 @@ describe('입력', () => {
     game.tick(FRAME);
     expect(game.view.screen).toBe('range');
 
-    game.chooseStops(NEAR);
-    game.chooseStops(ALL);
+    game.chooseDeck(NEAR);
+    game.chooseDeck(FAR);
     game.pullBrake();
     game.redraw();
     game.changeRange();
@@ -143,7 +147,7 @@ describe('입력', () => {
   it('최고 속도에 이르기 전에는 브레이크가 듣지 않는다', () => {
     const game = rideWith(() => 0.5);
     const early = start();
-    early.chooseStops(ALL);
+    early.chooseDeck(FAR);
     early.callTrain();
     until(early, () => early.view.speed > 0);
     early.pullBrake();
@@ -157,7 +161,7 @@ describe('입력', () => {
 describe('노선 뽑기', () => {
   it('전광판이 멈추기 전에는 노선을 알려주지 않고, 뽑힌 노선에서 멈춘다', () => {
     const game = start(() => 0.3);
-    game.chooseStops(NEAR);
+    game.chooseDeck(NEAR);
     game.callTrain();
     const shown = new Set<string>();
     until(game, () => {
@@ -167,43 +171,43 @@ describe('노선 뽑기', () => {
 
     expect(shown.size).toBeGreaterThan(5);
     expect(game.view.board).toBe(game.view.line);
-    expect(game.view.line).toBe(drawStop(NEAR, () => 0.3).line);
-    expect(game.view.message).toBe(`${game.view.line!.name} 열차가 들어와요`);
+    expect(game.view.line).toBe(NEAR.draw(() => 0.3).line);
+    expect(game.view.message).toBe('3호선 열차가 들어와요');
   });
 
   it('전광판에는 갈 수 있는 노선만 지나간다', () => {
-    const able = new Set(NEAR.map(({ line }) => line.name));
+    const able = new Set(STOPS.map(({ line }) => line.name));
     const game = start(() => 0.8);
-    game.chooseStops(NEAR);
+    game.chooseDeck(HALF_HOUR);
     game.callTrain();
     until(game, () => {
       if (game.view.board) expect(able).toContain(game.view.board.name);
       return game.view.line !== null;
     });
+    expect(game.view.line).toBe(drawStop(STOPS, () => 0.8).line);
     expect(able.size).toBeLessThan(lines.length);
   });
 
   it('갈 수 있는 노선이 하나뿐이어도 그 노선으로 도착한다', () => {
-    const ever = ALL.filter(({ line }) => line.name === '에버라인');
-    expect(arriveWith(() => 0.5, ever).view.message).toMatch(/^에버라인 .+역에 도착했어요$/);
+    expect(arriveWith(() => 0.5, stopsDeck(only('에버라인'))).view.message).toMatch(/^에버라인 .+역에 도착했어요$/);
   });
 });
 
 describe('동작에 쓰는 시간', () => {
-  it('시간을 골라도 걸어 들어오던 시간은 이어지고, 다시 뽑으면 처음부터 센다', () => {
+  it('범위를 골라도 걸어 들어오던 시간은 이어지고, 다시 뽑으면 처음부터 센다', () => {
     const game = arriveWith(() => 0.5);
     game.redraw();
     expect(game.view.clock).toBe(0);
 
     const fresh = start();
     for (let i = 0; i < 30; i++) fresh.tick(FRAME);
-    fresh.chooseStops(NEAR);
+    fresh.chooseDeck(NEAR);
     expect(fresh.view.clock).toBeCloseTo(0.5, 5);
   });
 
   it('화면이 바뀐 뒤의 시간과 노선이 정해진 뒤의 시간을 따로 센다', () => {
     const game = start();
-    game.chooseStops(ALL);
+    game.chooseDeck(FAR);
     game.callTrain();
     until(game, () => game.view.line !== null);
     expect(game.view.lineTime).toBe(0);
@@ -217,7 +221,7 @@ describe('동작에 쓰는 시간', () => {
 
   it('열차로 다 걸어 들어간 뒤에 어두워진다', () => {
     const game = start();
-    game.chooseStops(ALL);
+    game.chooseDeck(FAR);
     game.callTrain();
     until(game, () => game.view.walk > 0);
 
@@ -263,7 +267,7 @@ describe('역 뽑기', () => {
 
   it('출발부터 멈출 때까지 전광판에는 몇 호선인지만 나오고, 멈춘 뒤에야 도착한 역을 알린다', () => {
     const game = start(() => 0.42);
-    game.chooseStops(ALL);
+    game.chooseDeck(FAR);
     game.callTrain();
     until(game, () => game.view.screen === 'ride');
 
@@ -282,7 +286,7 @@ describe('역 뽑기', () => {
 
   it('창밖의 역명판에는 출발할 때부터 몇 호선인지만 나오고, 뽑힌 역에서만 역 이름이 나온다', () => {
     const game = start(() => 0.42);
-    game.chooseStops(ALL);
+    game.chooseDeck(FAR);
     game.callTrain();
     until(game, () => game.view.screen === 'ride');
     const seen = () => {
@@ -316,8 +320,7 @@ describe('역 뽑기', () => {
   });
 
   it('서울역에 도착하면 "서울역역"이라고 하지 않는다', () => {
-    const line = lines.find(({ name }) => name === '공항철도')!;
-    const game = arriveWith(() => 0, [{ line, station: 0 }]);
+    const game = arriveWith(() => 0, stopsDeck(only('공항철도').slice(0, 1)));
 
     expect(game.view.message).toBe('공항철도 서울역에 도착했어요');
     // 종점이라 역명판에는 이웃 역이 하나만 있다.
@@ -338,7 +341,7 @@ describe('시간', () => {
 
 describe('움직임 줄이기', () => {
   it('달리지 않고 0.7초마다 다음 역으로 바뀐다', () => {
-    const game = rideWith(() => 0.42, ALL, true);
+    const game = rideWith(() => 0.42, FAR, true);
     const places: number[] = [];
     until(game, () => {
       expect(game.view.speed).toBe(0);
@@ -353,7 +356,7 @@ describe('움직임 줄이기', () => {
   });
 
   it('브레이크를 누르면 바로 멈추고, 결과는 평소와 같다', () => {
-    const game = rideWith(() => 0.42, ALL, true);
+    const game = rideWith(() => 0.42, FAR, true);
     game.pullBrake();
     expect(until(game, () => game.view.screen === 'arrive')).toBeLessThan(1);
 
@@ -361,7 +364,7 @@ describe('움직임 줄이기', () => {
   });
 
   it('누르지 않으면 10초 뒤에 스스로 도착한다', () => {
-    const game = rideWith(() => 0.42, ALL, true);
+    const game = rideWith(() => 0.42, FAR, true);
     expect(until(game, () => game.view.screen === 'arrive')).toBeLessThan(11);
   });
 });

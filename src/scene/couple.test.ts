@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lines from '../data/lines.json';
+import { rangeDeck } from '../domain/draw';
 import { Game } from '../flow/game';
 import type { View } from '../flow/view';
 import { couple, type Pose } from './couple';
@@ -21,7 +22,7 @@ function record(reducedMotion = false): Moment[] {
   };
 
   play((view) => view.clock > 1);
-  game.chooseStops(lines.flatMap((line) => line.stations.map((_, station) => ({ line, station }))));
+  game.chooseDeck(rangeDeck(lines, 'far'));
   play((view) => view.clock > 4);
   game.callTrain();
   play((view) => view.screen === 'ride' && view.ready && view.screenTime > 3);

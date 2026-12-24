@@ -7,13 +7,14 @@ import { estimateMinutes } from './minutes';
 import { type Excluded, normalizeName, type OfficialRow, type OrderedLine, reconcile } from './stations';
 
 // 남북으로 1km씩 떨어진 네 역. 위도 0.009도는 약 1km다.
-const row = (no: number, name: string, km: number): OfficialRow => ({
+const row = (no: number, name: string, km: number, address = '서울특별시 중구'): OfficialRow => ({
   key: `A:${no}`,
   name,
+  address,
   lat: 37.5 + km * 0.009,
   lon: 127,
 });
-const ROWS = [row(1, '가역', 0), row(2, '나(중앙)', 1), row(3, '다', 2), row(4, '라', 3)];
+const ROWS = [row(1, '가역', 0), row(2, '나(중앙)', 1), row(3, '다', 2, '경기도 고양시'), row(4, '라', 3)];
 const ORDER: OrderedLine = {
   id: '1',
   name: '1호선',
@@ -53,10 +54,10 @@ describe('reconcile', () => {
           color: '#0052A4',
           wait: 3,
           stations: [
-            { name: '가', lat: 37.5, lon: 127 },
-            { name: '나', lat: 37.509, lon: 127 },
-            { name: '다', lat: 37.518, lon: 127 },
-            { name: '라', lat: 37.527, lon: 127 },
+            { name: '가', seoul: true, lat: 37.5, lon: 127 },
+            { name: '나', seoul: true, lat: 37.509, lon: 127 },
+            { name: '다', seoul: false, lat: 37.518, lon: 127 },
+            { name: '라', seoul: true, lat: 37.527, lon: 127 },
           ],
           paths: [{ stops: [0, 1, 2, 3], loop: false, minutes: [2, 2, 2] }],
         },
@@ -68,7 +69,7 @@ describe('reconcile', () => {
     const rows = [...ROWS.slice(0, 3), { ...ROWS[3]!, lat: 37.5270449, lon: 127.0000123 }];
     const [line] = reconcile([{ ...ORDER, trips: [{ from: '가', to: '라', minutes: 7 }] }], rows, []).lines;
 
-    expect(line!.stations[3]).toEqual({ name: '라', lat: 37.527, lon: 127 });
+    expect(line!.stations[3]).toMatchObject({ name: '라', lat: 37.527, lon: 127 });
     expect(line!.paths[0]!.minutes).toEqual([2.3, 2.3, 2.3]);
   });
 
@@ -144,7 +145,7 @@ describe('실제 데이터', () => {
     expect(JSON.parse(readFileSync(OUTPUT, 'utf8'))).toEqual(lines);
   });
 
-  it('23개 노선이 있고, 1~9호선이 모두 있다', () => {
+  it('23개 노선이 있고, 가볍게의 대상인 1~9호선이 모두 있다', () => {
     expect(lines).toHaveLength(23);
     expect(new Set(lines.map((line) => line.id)).size).toBe(23);
     expect(lines.slice(0, 9).map((line) => line.id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);

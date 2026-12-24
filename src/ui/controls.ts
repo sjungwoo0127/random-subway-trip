@@ -12,9 +12,9 @@ export class Controls {
   private readonly sections: HTMLElement[];
   private readonly brake: HTMLButtonElement;
   private readonly status: HTMLElement;
+  private readonly times: HTMLElement;
+  private readonly timesToggle: HTMLElement;
   private shown = '';
-  /** 마지막으로 고른 시간 버튼 */
-  private pressed: HTMLElement | null = null;
 
   constructor(root: HTMLElement, game: Game, departure: Departure) {
     this.root = root;
@@ -23,12 +23,14 @@ export class Controls {
     this.sections = [...root.querySelectorAll<HTMLElement>('[data-screen]')];
     this.brake = root.querySelector<HTMLButtonElement>('.brake')!;
     this.status = root.querySelector<HTMLElement>('[role=status]')!;
+    this.times = root.querySelector<HTMLElement>('.menu')!;
+    this.timesToggle = root.querySelector<HTMLElement>('[data-act=times]')!;
 
     const actions: Record<string, (button: HTMLElement) => void> = {
-      within: (button) => {
-        this.pressed = button;
-        void departure.within(Number(button.dataset.minutes));
-      },
+      near: () => departure.inRange('near'),
+      far: () => departure.inRange('far'),
+      times: () => this.openTimes(Boolean(this.times.hidden)),
+      within: (button) => void departure.within(Number(button.dataset.minutes)),
       back: () => departure.back(),
       call: () => game.callTrain(),
       brake: () => game.pullBrake(),
@@ -37,9 +39,16 @@ export class Controls {
     };
     root.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLElement>('[data-act]');
+      if (button?.dataset.act !== 'times') this.openTimes(false);
       if (!button) return;
       actions[button.dataset.act!]!(button);
       this.sync();
+    });
+    // 사파리는 누른 버튼에 초점을 주지 않아서, 키 입력을 문서 전체에서 받는다.
+    document.addEventListener('keydown', ({ key }) => {
+      if (key !== 'Escape' || this.times.hidden) return;
+      this.openTimes(false);
+      this.timesToggle.focus();
     });
     this.letBrakeBePulled();
   }
@@ -67,13 +76,15 @@ export class Controls {
     this.keepFocus();
   }
 
+  private openTimes(open: boolean): void {
+    this.times.hidden = !open;
+    this.timesToggle.setAttribute('aria-expanded', String(open));
+  }
+
   private showDeparture(locating: boolean, note: string): void {
-    this.root.querySelector('[data-screen=range] .ask')!.textContent = locating ? '지금 위치를 찾고 있어요…' : '지금 여기서 몇 분까지?';
+    this.root.querySelector<HTMLElement>('[data-screen=range] .ask')!.hidden = !locating;
     this.root.querySelector('.note')!.textContent = note;
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-act=within]')) {
-      button.disabled = locating;
-      button.classList.toggle('chosen', locating && button === this.pressed);
-    }
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('.choices button')) button.disabled = locating;
   }
 
   /** 누른 버튼이 사라져도 키보드 사용자가 다음 버튼에서 이어가게 한다. */

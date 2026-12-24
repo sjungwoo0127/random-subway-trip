@@ -12,7 +12,7 @@ const root = document.querySelector('main')!;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const game = new Game(secureRandom, () => calm.matches);
-const departure = new Departure(lines, () => locate(navigator.geolocation), (stops) => game.chooseStops(stops));
+const departure = new Departure(lines, () => locate(navigator.geolocation), (deck) => game.chooseDeck(deck));
 const controls = new Controls(root, game, departure);
 setUpOrigin(root.querySelector('form')!, lines, (stop) => departure.from(stop));
 const stage = new Stage(root.querySelector('canvas')!, game, await Art.load());
