@@ -39,7 +39,7 @@ function arriveWith(rng: Rng, range: Range = 'far', reducedMotion = false): Game
   return game;
 }
 
-const arrivedAt = (game: Game) => game.stationAt(game.view.pos / STATION_GAP).name;
+const arrivedAt = (game: Game) => game.signAt(game.view.pos / STATION_GAP).name;
 
 describe('화면 순서', () => {
   it('범위 고르기에서 시작해 도착까지 차례로 지나간다', () => {
@@ -258,28 +258,6 @@ describe('역 뽑기', () => {
     expect(arrivedAt(game)).toBe(arrivedAt(arriveWith(() => 0.42)));
   });
 
-  it('브레이크를 당겨도 창밖에 보이는 역의 이름은 바뀌지 않는다', () => {
-    const game = rideWith(() => 0.42);
-    const here = Math.round(game.view.pos / STATION_GAP);
-    const before = game.stationAt(here);
-    game.pullBrake();
-
-    expect(game.stationAt(here).name).toBe(before.name);
-  });
-
-  it('멈추기 전 마지막 여섯 역은 실제로 이웃한 역이다', () => {
-    const game = arriveWith(() => 0.42);
-    const line = game.view.line!;
-    const stop = game.view.pos / STATION_GAP;
-    const pairs = line.paths.flatMap(({ stops, loop }) =>
-      stops.map((s, i) => [s, stops[i + 1] ?? (loop ? stops[0] : s)].map((n) => line.stations[n!]!.name).toSorted().join()),
-    );
-
-    for (let k = stop - 6; k < stop; k++) {
-      expect(pairs).toContain([game.stationAt(k).name, game.stationAt(k + 1).name].toSorted().join());
-    }
-  });
-
   it('멈출 때까지 전광판에 역 이름이 나오지 않고, 멈춘 뒤에야 도착한 역을 알린다', () => {
     const game = start(() => 0.42);
     game.chooseRange('far');
@@ -323,8 +301,13 @@ describe('역 뽑기', () => {
     expect([...signs.values()]).toEqual([hidden, { name, previous: '', next: '' }]);
 
     const stop = game.view.pos / STATION_GAP;
-    expect(game.signAt(stop)).toEqual(game.stationAt(stop));
-    expect(game.signAt(stop).previous).not.toBe('');
+    const { stations, paths } = game.view.line!;
+    const around = paths.flatMap(({ stops }) => {
+      const at = stops.findIndex((station) => stations[station]!.name === name);
+      return at < 0 ? [] : [stops[at - 1], stops[at + 1]].map((station) => stations[station!]!.name);
+    });
+    const { previous, next } = game.signAt(stop);
+    expect([previous, next].toSorted()).toEqual(around.toSorted());
     expect(game.signAt(stop - 1)).toEqual(hidden);
   });
 
@@ -336,7 +319,7 @@ describe('역 뽑기', () => {
 
     expect(game.view.message).toBe('공항철도 서울역에 도착했어요');
     // 종점이라 역명판에는 이웃 역이 하나만 있다.
-    const sign = game.stationAt(game.view.pos / STATION_GAP);
+    const sign = game.signAt(game.view.pos / STATION_GAP);
     expect([sign.previous, sign.next].filter(Boolean)).toEqual(['공덕']);
   });
 });

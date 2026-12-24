@@ -65,7 +65,7 @@ stateDiagram-v2
 | `scripts/build-stations` | 순서표와 공식 파일을 대조해 `src/data/lines.json` 생성 | 순서표, 공식 파일 |
 | `scripts/export-art` | `art/`의 Aseprite 원본을 `src/art`로 내보내기 | Aseprite |
 | `src/domain/draw` | 노선과 역 뽑기 | 없음 |
-| `src/domain/route` | 뽑힌 역까지 지나갈 역 순서 | 없음 |
+| `src/domain/route` | 뽑힌 역의 앞뒤로 이어지는 역 순서 | 없음 |
 | `src/domain/motion` | 가속, 감속, 정차 위치 계산 | 없음 |
 | `src/random` | 브라우저의 안전한 난수 | 없음 |
 | `src/flow` | 화면 전환, 시간에 따른 진행, 진행 중 입력 무시. 화면을 모르고 `tick(초)`으로 시간을 받는다 | `domain` |
@@ -98,7 +98,7 @@ brakeAt(plan: BrakePlan, seconds: number): { pos: number; speed: number; done: b
 
 - `planRoute`가 돌려주는 함수는 `k = 0`에서 뽑힌 역, `k = -1`에서 바로 앞 역을 준다. 뽑힌 역이 든 경로가 여럿이면 하나를 고르고, 방향도 무작위로 고른다. 순환 경로는 이어서 돌고, 나머지는 종점에서 되돌아온다.
 - 실제 난수는 `crypto.getRandomValues`로 만든다.
-- 브레이크 전에는 임의의 역들이 지나간다. 브레이크를 당기면 아직 창밖에 보이지 않는 역부터 `planRoute`의 순서로 바꾼다. 화면에는 규칙 6에 따라 가린 이름(`signAt`)만 나온다.
+- 지나가는 역은 이름을 가리므로(규칙 6) 어느 역인지 정하지 않는다. `planRoute`는 뽑힌 역의 역명판에 적을 이웃 역을 정하는 데만 쓴다.
 
 ### 5.3 움직임 값
 

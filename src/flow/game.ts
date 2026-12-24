@@ -12,23 +12,11 @@ export interface Sign {
   next: string;
 }
 
-/** 지나가는 역의 순서 */
-interface Route {
-  /** 브레이크를 당기기 전. `changeAt`번째 역까지 따른다. */
-  cruising: (k: number) => number;
-  /** 브레이크를 당긴 뒤. `stop`번째 역이 뽑힌 역이다. */
-  stopping: (k: number) => number;
-  stop: number;
-  changeAt: number;
-}
-
 /** 이보다 오래 멈춰 있었으면(다른 앱에 다녀오는 등) 그동안은 흐르지 않은 것으로 친다. */
 const LONGEST_FRAME = 0.05;
 const AUTO_BRAKE_SECONDS = 10;
 const BOARD_TURNS = 22;
-/** 이 거리 안의 역은 이미 창밖에 보일 수 있다. */
-const VISIBLE_AHEAD = 520;
-/** 움직임 줄이기 설정에서 역 이름이 바뀌는 간격 */
+/** 움직임 줄이기 설정에서 다음 역으로 바뀌는 간격 */
 const CALM_SECONDS = 0.7;
 
 /** 다섯 화면의 진행. 화면과 시계를 모르고, `tick`으로 시간을 받는다. */
@@ -45,7 +33,10 @@ export class Game {
   private rideTime = 0;
   private calmTime = 0;
   private brake: { plan: BrakePlan; time: number } | null = null;
-  private route!: Route;
+  /** 뽑힌 역(0)과 그 앞뒤 역의 번호를 알려준다. */
+  private route!: (k: number) => number;
+  /** 멈출 역이 출발한 뒤 몇 번째인가. 브레이크를 당기면 정해진다. */
+  private stop = 0;
 
   constructor(lines: Line[], rng: Rng, reducedMotion: () => boolean) {
     this.lines = lines;
@@ -105,13 +96,7 @@ export class Game {
     view.ready = false;
 
     const station = drawStation(line, this.range, this.rng);
-    const somewhere = Math.floor(this.rng() * line.stations.length);
-    this.route = {
-      stopping: planRoute(line, station, this.rng),
-      cruising: planRoute(line, somewhere, this.rng),
-      stop: 0,
-      changeAt: Infinity,
-    };
+    this.route = planRoute(line, station, this.rng);
 
     this.timeline.play(
       { seconds: 1.15, move: (p) => (view.walk = p) },
@@ -148,21 +133,14 @@ export class Game {
    * 뽑힌 역도 이웃 역은 멈춘 뒤에 보여준다.
    */
   signAt(k: number): Sign {
-    const { braking, speed } = this.view;
-    if (!braking || k !== this.route.stop) return { name: '?', previous: '', next: '' };
-    const sign = this.stationAt(k);
-    return speed > 0 ? { ...sign, previous: '', next: '' } : sign;
-  }
+    const { braking, speed, line } = this.view;
+    if (!braking || k !== this.stop) return { name: '?', previous: '', next: '' };
 
-  /** 출발한 뒤 k번째로 만나는 역과 그 이웃 */
-  stationAt(k: number): Sign {
-    const { stations } = this.view.line!;
-    const { cruising, stopping, stop, changeAt } = this.route;
-    const nameAt = k <= changeAt
-      ? (i: number) => stations[cruising(i)]!.name
-      : (i: number) => stations[stopping(i - stop)]!.name;
+    const nameAt = (i: number) => line!.stations[this.route(i)]!.name;
+    const name = nameAt(0);
+    if (speed > 0) return { name, previous: '', next: '' };
 
-    const [previous, name, next] = [nameAt(k - 1), nameAt(k), nameAt(k + 1)];
+    const [previous, next] = [nameAt(-1), nameAt(1)];
     // 종점에서 되돌아오면 앞뒤가 같은 역이다. 역명판에는 하나만 적는다.
     return { name, previous, next: next === previous ? '' : next };
   }
@@ -193,16 +171,13 @@ export class Game {
     view.braking = true;
 
     if (this.reducedMotion()) {
-      const here = Math.round(view.pos / STATION_GAP);
-      this.route.changeAt = here;
-      this.route.stop = here + 1;
-      this.stopAt(here + 1);
+      this.stop = Math.round(view.pos / STATION_GAP) + 1;
+      this.stopAt(this.stop);
       return;
     }
     const plan = planBrake(view.pos, view.speed);
     this.brake = { plan, time: 0 };
-    this.route.changeAt = Math.floor((view.pos + VISIBLE_AHEAD) / STATION_GAP);
-    this.route.stop = plan.stop;
+    this.stop = plan.stop;
   }
 
   private ride(dt: number): void {
@@ -249,7 +224,7 @@ export class Game {
     this.brake = null;
     view.pos = stop * STATION_GAP;
     view.speed = 0;
-    const { name } = this.stationAt(stop);
+    const { name } = this.signAt(stop);
 
     this.timeline.play(
       {
