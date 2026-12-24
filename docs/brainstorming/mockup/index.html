@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>랜덤 지하철 시안</title>
+<meta name="claude:search" content="커플이 한 폰으로 지하철 노선과 역을 나눠 뽑는 웹의 화면 시안 비교. 밤 분위기의 막차와 낮 분위기의 낮 열차 두 가지를 직접 눌러볼 수 있고, 아래에 화면별 정지 컷이 있다.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>같은 흐름, 두 가지 분위기</h1>
+  <p>두 폰 모두 끝까지 눌러볼 수 있습니다. 브레이크를 당긴 뒤 멈출 때까지의 느낌을 비교해 보세요. 시안이라 노선마다 일부 역만 나옵니다.</p>
+</header>
+<section class="pair">
+  <article>
+    <h2>A. 막차</h2>
+    <p>차가운 터널과 따뜻한 객실. 불 켜진 역명판만 다가오고, 문이 열릴 때 환해집니다.</p>
+    <div data-play="night"></div>
+  </article>
+  <article>
+    <h2>B. 낮 열차</h2>
+    <p>점자블록 노랑에서 시작해, 뽑힌 노선 색이 화면을 덮습니다. 역 이름이 가장 큽니다.</p>
+    <div data-play="day"></div>
+  </article>
+</section>
+<section>
+  <h2>A. 막차, 화면별</h2>
+  <div class="stills" data-stills="night"></div>
+  <h2>B. 낮 열차, 화면별</h2>
+  <div class="stills" data-stills="day"></div>
+</section>
+<script src="data.js"></script>
+<script src="motion.js"></script>
+<script src="draw.js"></script>
+<script src="skin-night.js"></script>
+<script src="skin-day.js"></script>
+<script src="phone.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

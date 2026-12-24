@@ -1,0 +1,22 @@
+# 랜덤 지하철 여행
+
+폰 하나로 한 명은 노선을, 다른 한 명은 역을 뽑아 떠나는 지하철 데이트 웹입니다. 달리는 열차의 브레이크를 당기면 오늘 내릴 역이 정해집니다.
+
+## 실행
+
+Node.js 24 이상이 필요합니다.
+
+```sh
+npm install
+npx playwright install chromium webkit
+npm run dev      # 개발 서버
+npm run verify   # 타입, 린트, 역 데이터 대조, 단위 테스트, 빌드, 브라우저 테스트
+```
+
+## 역 데이터
+
+- 원본: [레일포털 역사정보](data/source/README.md)
+- 노선별 역 순서와 색: `data/line-order.json`
+- 순서를 고친 뒤 `npm run data`를 실행하면 원본과 대조하고, 어긋난 곳이 없을 때만 `src/data/lines.json`을 만듭니다.
+
+설계 문서는 [docs/brainstorming](docs/brainstorming/2026-12-25-random-subway-trip-br.md)에 있습니다.
